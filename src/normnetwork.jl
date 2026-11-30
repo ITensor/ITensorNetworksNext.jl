@@ -19,12 +19,27 @@ struct NormNetwork{T, V, I} <: AbstractITensorNetwork{T, V}
         check_input(NormNetwork, ket, map)
         return new{T, V, I}(ket, map)
     end
+    # Skips `check_input`, so the caller must run the checks the map does not satisfy by
+    # construction.
+    global function _NormNetwork(
+            ket::ITensorNetwork{T, V, I},
+            map::Dictionary{I, I}
+        ) where {T, V, I}
+        return new{T, V, I}(ket, map)
+    end
 end
 
 function check_input(::Type{<:NormNetwork}, ket, braname)
-    if !issubset(eachlinkname(ket), keys(braname))
+    # Not `issubset`, which copies `keys(braname)` into a `Set` since `Indices` is not an
+    # `AbstractSet`.
+    if !all(in(keys(braname)), eachlinkname(ket))
         error("every link name of the ket layer must have a bra name.")
     end
+    return check_branames(ket, braname)
+end
+
+# The checks still needed by a map whose keys include the link names of `ket` by construction.
+function check_branames(ket, braname)
     if !allunique(braname)
         error("the bra names of a norm network must be distinct.")
     end
@@ -173,9 +188,14 @@ name of `tn` and may include others. Either way an error is thrown if a link nam
 two bra names coincide or a bra name is already an index name of `tn`.
 """
 normnetwork(tn::ITensorNetwork, braname::Dictionary) = NormNetwork(tn, braname)
-function normnetwork(f::Function, tn::ITensorNetwork, dangling = nametype(tn)[])
-    names = Indices{nametype(tn)}(union(eachlinkname(tn), dangling))
-    return normnetwork(tn, narrow_map(f, names))
+function normnetwork(
+        f::F, tn::ITensorNetwork, dangling = nametype(tn)[]
+    ) where {F <: Function}
+    names = union!(Indices{nametype(tn)}(eachlinkname(tn)), dangling)
+    braname = narrow_map(f, names)
+    # Every link name is a key by construction, so only the bra names need checking.
+    check_branames(tn, braname)
+    return _NormNetwork(tn, braname)
 end
 function normnetwork(tn::ITensorNetwork, dangling = nametype(tn)[])
     return normnetwork(derive_braname, tn, dangling)
