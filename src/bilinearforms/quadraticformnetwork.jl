@@ -27,9 +27,26 @@ struct QuadraticFormNetwork{T, V, I, O <: ITensorNetworkOperator} <:
         check_input(QuadraticFormNetwork, ket, operator, map)
         return new{T, V, I, typeof(operator)}(ket, operator, map)
     end
+    # Skips `check_input`, so the caller must run the checks the map does not satisfy by
+    # construction.
+    global function _QuadraticFormNetwork(
+            operator::ITensorNetworkOperator,
+            ket::ITensorNetwork{T, V, I},
+            map::Dictionary{I, I}
+        ) where {T, V, I}
+        return new{T, V, I, typeof(operator)}(ket, operator, map)
+    end
 end
 
 function check_input(::Type{<:QuadraticFormNetwork}, ket, operator, braname)
+    check_operator(ket, operator)
+    if !all(in(keys(braname)), inputnames(operator))
+        error("every operator input name must have a bra name.")
+    end
+    return check_branamemap(ket, braname, state(operator))
+end
+
+function check_operator(ket, operator)
     if !issetequal(vertices(operator), vertices(ket))
         error("the operator layer must be defined on every vertex of the ket layer.")
     end
@@ -47,10 +64,7 @@ function check_input(::Type{<:QuadraticFormNetwork}, ket, operator, braname)
             error("operator index name $name is not an input but is a ket index name.")
         end
     end
-    if !issubset(inputs, keys(braname))
-        error("every operator input name must have a bra name.")
-    end
-    return check_branamemap(ket, braname, state(operator))
+    return nothing
 end
 
 function Base.eltype(::Type{<:QuadraticFormNetwork})
@@ -110,11 +124,15 @@ function quadraticformnetwork(
     return QuadraticFormNetwork(op, tn, braname)
 end
 function quadraticformnetwork(
-        f::Function, op::ITensorNetworkOperator, tn::ITensorNetwork,
+        f::F, op::ITensorNetworkOperator, tn::ITensorNetwork,
         dangling = nametype(tn)[]
-    )
-    names = Indices{nametype(tn)}(union(eachlinkname(tn), inputnames(op), dangling))
-    return quadraticformnetwork(op, tn, narrow_map(f, names))
+    ) where {F <: Function}
+    check_operator(tn, op)
+    names = union!(union!(Indices{nametype(tn)}(eachlinkname(tn)), inputnames(op)), dangling)
+    braname = narrow_map(f, names)
+    # Every link and input name is a key by construction, so only the bra names need checking.
+    check_branames(tn, braname, state(op))
+    return _QuadraticFormNetwork(op, tn, braname)
 end
 function quadraticformnetwork(
         op::ITensorNetworkOperator, tn::ITensorNetwork, dangling = nametype(tn)[]
