@@ -154,10 +154,10 @@ function flatten_network(nn::NormNetwork)
     )
 end
 
-function linknamespair(nn::NormNetwork, edge)
+function braketlinknames(nn::NormNetwork, edge)
     ketnames = linknames(ketnetwork(nn), edge)
     branames = map(Base.Fix1(braname, nn), ketnames)
-    return ketnames => branames
+    return branames, ketnames
 end
 
 """

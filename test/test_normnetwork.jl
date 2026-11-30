@@ -3,9 +3,9 @@ using Dictionaries: Dictionary, Indices, isinsertable, issettable
 using Graphs: dst, edges, has_edge, neighbors, src, vertices
 using ITensorBase: ITensor, Index, IndexName, inds, inputnames, name, names, nametype,
     outputnames, prime, setname, uniquename
-using ITensorNetworksNext: BraView, Greedy, ITensorNetwork, NormNetwork, braname,
-    branetwork, bratensor, conj_bratensor, contraction_tree, dimnamevertices, eachlinkname,
-    flatten_network, has_dimname, ketnetwork, kettensor, linknames, linknamespair,
+using ITensorNetworksNext: BraView, Greedy, ITensorNetwork, NormNetwork, braketlinknames,
+    braname, branetwork, bratensor, conj_bratensor, contraction_tree, dimnamevertices,
+    eachlinkname, flatten_network, has_dimname, ketnetwork, kettensor, linknames,
     normnetwork, prod_tensors, similar_message_environment, sitenames, tensornetwork
 using LinearAlgebra: norm
 using NamedGraphs: NamedEdge, incident_edges, named_grid, named_path_graph
@@ -189,7 +189,7 @@ contract_norm(nn) = prod_tensors(flatten_network(nn), Greedy())[]
         @test sitenames(bv, 2) == [name(s[2])]
     end
 
-    @testset "`linknamespair`" begin
+    @testset "`braketlinknames`" begin
         # Two link indices per edge, so a misaligned ket/bra pairing changes the result.
         g = named_grid((2, 3))
         l = Dict(e => [Index(2), Index(3)] for e in edges(g))
@@ -202,13 +202,13 @@ contract_norm(nn) = prod_tensors(flatten_network(nn), Greedy())[]
         env = similar_message_environment(nn)
 
         for e in [collect(edges(g)); reverse.(edges(g))]
-            ketnames, branames = linknamespair(nn, e)
+            branames, ketnames = braketlinknames(nn, e)
             @test ketnames == linknames(tn, e)
             @test branames == [braname(nn, n) for n in ketnames]
             # Read from the bra tensors themselves, not through the `BraView` name lookup.
             bra_src, bra_dst = names(bratensor(nn, src(e))), names(bratensor(nn, dst(e)))
             @test branames == [n for n in bra_src if n in bra_dst]
-            @test linknamespair(nn, e) == (linknames(tn, e) => linknames(branetwork(nn), e))
+            @test braketlinknames(nn, e) == (linknames(branetwork(nn), e), linknames(tn, e))
 
             # The initial message pairs each bra leg with the ket leg of the same bond.
             @test outputnames(env[e]) == branames

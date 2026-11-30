@@ -194,7 +194,7 @@ function similar_message_environment(nn::NormNetwork)
             bra = branetwork(nn)
             ket = ketnetwork(nn)
 
-            ketnames, branames = linknamespair(nn, edge)
+            branames, ketnames = braketlinknames(nn, edge)
 
             braaxis = unnamed.(linkaxes(bra, edge))
 
