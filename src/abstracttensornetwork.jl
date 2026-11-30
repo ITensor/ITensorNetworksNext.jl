@@ -38,7 +38,7 @@ end
 # ====================================== interface ======================================= #
 
 ITensorBase.inds(tn::AbstractITensorNetwork, v) = inds(tn[v])
-ITensorBase.axes(tn::AbstractITensorNetwork, v) = axes(tn[v])
+Base.axes(tn::AbstractITensorNetwork, v) = axes(tn[v])
 ITensorBase.names(tn::AbstractITensorNetwork, v) = names(tn[v])
 
 linkinds(tn::AbstractGraph, edge::Pair) = linkinds(tn, edgetype(tn)(edge))
