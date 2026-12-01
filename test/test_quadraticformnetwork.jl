@@ -178,7 +178,7 @@ end
         # A user-supplied map dictates the bra-layer name for each renamed index.
         custom =
             map(uniquename, Indices{nametype(tn)}(union(eachlinkname(tn), inputnames(op))))
-        qf = quadraticformnetwork(op, tn, custom)
+        qf = QuadraticFormNetwork(op, tn, custom)
 
         lname = name(l[NamedEdge(1 => 2)])
         @test braname(qf, lname) == custom[lname]
