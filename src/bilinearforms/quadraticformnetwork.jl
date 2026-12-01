@@ -27,8 +27,6 @@ struct QuadraticFormNetwork{T, V, I, O <: ITensorNetworkOperator} <:
         check_input(QuadraticFormNetwork, ket, operator, map)
         return new{T, V, I, typeof(operator)}(ket, operator, map)
     end
-    # Skips `check_input`, so the caller must run the checks the map does not satisfy by
-    # construction.
     global function _QuadraticFormNetwork(
             operator::ITensorNetworkOperator,
             ket::ITensorNetwork{T, V, I},
@@ -107,26 +105,21 @@ function operatortensor(qf::QuadraticFormNetwork, vertex)
 end
 
 """
-    quadraticformnetwork([f::Function], op::ITensorNetworkOperator, tn::ITensorNetwork, [dangling])
-    quadraticformnetwork(op::ITensorNetworkOperator, tn::ITensorNetwork, braname::Dictionary)
+    quadraticformnetwork([f::Base.Callable], op::ITensorNetworkOperator, tn::ITensorNetwork, [dangling])
 
 Build the triple-layer network `⟨tn|op|tn⟩`, represented lazily as a `QuadraticFormNetwork`
 object. Each ket index name in `union(eachlinkname(tn), eachinputname(op), dangling)` gets the bra
 name `f(name)`, where `f` defaults to `derive_braname`, which primes the name, and `dangling`
-is empty by default. Alternatively pass the ket→bra name map `braname` directly, which must
-include every link name of `tn` and every input name of `op` and may include others. Either
-way an error is thrown if one is missing, two bra names coincide or a bra name is already an
-index name of `tn` or `op`.
+is empty by default. An error is thrown if `op` does not fit `tn`, two bra names coincide or a
+bra name is already an index name of `tn` or `op`.
+To pass the ket→bra name map `braname` directly, use the constructor
+`QuadraticFormNetwork(op, tn, braname)`, which also checks that `braname` includes every link
+name of `tn` and every input name of `op`.
 """
 function quadraticformnetwork(
-        op::ITensorNetworkOperator, tn::ITensorNetwork, braname::Dictionary
-    )
-    return QuadraticFormNetwork(op, tn, braname)
-end
-function quadraticformnetwork(
-        f::F, op::ITensorNetworkOperator, tn::ITensorNetwork,
+        f::Base.Callable, op::ITensorNetworkOperator, tn::ITensorNetwork,
         dangling = nametype(tn)[]
-    ) where {F <: Function}
+    )
     check_operator(tn, op)
     names =
         union!(union!(Indices{nametype(tn)}(eachlinkname(tn)), eachinputname(op)), dangling)
