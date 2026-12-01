@@ -172,21 +172,17 @@ function braketlinknames(nn::NormNetwork, edge)
 end
 
 """
-    normnetwork([f::Function], tn::ITensorNetwork, [dangling]) -> NormNetwork
-    normnetwork(tn::ITensorNetwork, braname::Dictionary) -> NormNetwork
+    normnetwork([f::Base.Callable], tn::ITensorNetwork, [dangling]) -> NormNetwork
 
 Build the double-layer norm network `⟨tn|tn⟩`, represented lazily as a `NormNetwork` object.
-Each ket index name in `union(dangling, eachlinkname(tn))` gets the bra name `f(name)`,
+Each ket index name in `union(eachlinkname(tn), dangling)` gets the bra name `f(name)`,
 where `f` defaults to `derive_braname`, which primes the name, and `dangling` is empty by
-default.
-Alternatively pass the ket→bra name map `braname` directly, which must include every link
-name of `tn` and may include others. Either way an error is thrown if a link name is missing,
-two bra names coincide or a bra name is already an index name of `tn`.
+default. An error is thrown if two bra names coincide or a bra name is already an index name
+of `tn`.
+To pass the ket→bra name map `braname` directly, use the constructor
+`NormNetwork(tn, braname)`, which also checks that `braname` includes every link name of `tn`.
 """
-normnetwork(tn::ITensorNetwork, braname::Dictionary) = NormNetwork(tn, braname)
-function normnetwork(
-        f::F, tn::ITensorNetwork, dangling = nametype(tn)[]
-    ) where {F <: Function}
+function normnetwork(f::Base.Callable, tn::ITensorNetwork, dangling = nametype(tn)[])
     names = union!(Indices{nametype(tn)}(eachlinkname(tn)), dangling)
     braname = narrow_map(f, names)
     # Every link name is a key by construction, so only the bra names need checking.

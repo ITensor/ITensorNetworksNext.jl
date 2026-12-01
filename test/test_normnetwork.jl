@@ -89,7 +89,7 @@ contract_norm(nn) = prod_tensors(flatten_network(nn), Greedy())[]
 
         # A user-supplied map dictates the bra-layer name for each link.
         custom = map(uniquename, Indices(eachlinkname(tn)))
-        nn = normnetwork(tn, custom)
+        nn = NormNetwork(tn, custom)
 
         lname = name(l[NamedEdge(1 => 2)])
         @test braname(nn, lname) == custom[lname]
@@ -119,11 +119,11 @@ contract_norm(nn) = prod_tensors(flatten_network(nn), Greedy())[]
         l23 = name(l[NamedEdge(2 => 3)])
 
         # A map missing the bra name of the link 2 => 3 is rejected.
-        @test_throws ErrorException normnetwork(tn, Dictionary([l12], [uniquename(l12)]))
+        @test_throws ErrorException NormNetwork(tn, Dictionary([l12], [uniquename(l12)]))
 
         # A map giving two links the same bra name is rejected.
         shared = uniquename(l12)
-        @test_throws ErrorException normnetwork(
+        @test_throws ErrorException NormNetwork(
             tn,
             Dictionary([l12, l23], [shared, shared])
         )
@@ -135,7 +135,7 @@ contract_norm(nn) = prod_tensors(flatten_network(nn), Greedy())[]
 
         # The part of `tn` on vertices 1 and 2, as one rank of a distributed network holds it.
         part = ITensorNetwork(Dict(v => tn[v] for v in (1, 2)))
-        nn = normnetwork(part, map(uniquename, Indices(eachlinkname(tn))))
+        nn = NormNetwork(part, map(uniquename, Indices(eachlinkname(tn))))
 
         # The bond to vertex 3 is not a link of `part`, but it is in the map, so it gets its
         # own bra name and the two layers at vertex 2 share only the site index.
@@ -283,7 +283,7 @@ contract_norm(nn) = prod_tensors(flatten_network(nn), Greedy())[]
 
             # The contracted norm does not depend on the chosen bra-layer name map.
             custom = map(uniquename, Indices(eachlinkname(tn)))
-            @test contract_norm(normnetwork(tn, custom)) ≈ contract_norm(normnetwork(tn))
+            @test contract_norm(NormNetwork(tn, custom)) ≈ contract_norm(normnetwork(tn))
         end
     end
 end
