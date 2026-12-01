@@ -19,8 +19,6 @@ struct NormNetwork{T, V, I} <: AbstractITensorNetwork{T, V}
         check_input(NormNetwork, ket, map)
         return new{T, V, I}(ket, map)
     end
-    # Skips `check_input`, so the caller must run the checks the map does not satisfy by
-    # construction.
     global function _NormNetwork(
             ket::ITensorNetwork{T, V, I},
             map::Dictionary{I, I}
@@ -30,15 +28,13 @@ struct NormNetwork{T, V, I} <: AbstractITensorNetwork{T, V}
 end
 
 function check_input(::Type{<:NormNetwork}, ket, braname)
-    # Not `issubset`, which copies `keys(braname)` into a `Set` since `Indices` is not an
-    # `AbstractSet`.
+    # avoid `issubset`, as copies `keys(braname)::Indices` into a `Set`
     if !all(in(keys(braname)), eachlinkname(ket))
         error("every link name of the ket layer must have a bra name.")
     end
     return check_branames(ket, braname)
 end
 
-# The checks still needed by a map whose keys include the link names of `ket` by construction.
 function check_branames(ket, braname)
     if !allunique(braname)
         error("the bra names of a norm network must be distinct.")
