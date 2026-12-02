@@ -6,7 +6,8 @@ using ITensorBase: ITensorBase, NamedTensorOperator, inputnames, names, nametype
 using NamedGraphs: NamedGraphs, decoded_vertex, encoded_graph, encoded_vertex
 
 """
-    struct ITensorNetworkOperator{T, V, I, P} <: AbstractITensorNetwork{T, V}
+    struct ITensorNetworkOperator{T, V, I, P} <:
+        AbstractITensorNetwork{NamedTensorOperator{I, T}, V}
 
 The network equivalent of `ITensorBase.ITensorOperator`: a tensor network of type
 `P <: AbstractITensorNetwork{T, V}` together with a pairing of its dangling index names,
@@ -17,7 +18,7 @@ The output and input of each pair must sit on the same vertex. Indexing returns 
 tensor wrapped as an `ITensorOperator` carrying the pairs at that vertex.
 """
 struct ITensorNetworkOperator{T, V, I, P <: AbstractITensorNetwork{T, V}} <:
-    AbstractITensorNetwork{T, V}
+    AbstractITensorNetwork{NamedTensorOperator{I, T}, V}
     parent::P
     pairing::Dictionary{I, I}
     function ITensorNetworkOperator(
@@ -79,10 +80,6 @@ end
 
 function ITensorBase.operator(tn::AbstractITensorNetwork, outputnames, inputnames)
     return ITensorNetworkOperator(tn, outputnames, inputnames)
-end
-
-function Base.eltype(::Type{<:ITensorNetworkOperator{T, V, I}}) where {T, V, I}
-    return NamedTensorOperator{I, T}
 end
 
 # ====================================== Graphs.jl ======================================= #

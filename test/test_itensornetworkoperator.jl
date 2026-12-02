@@ -1,10 +1,10 @@
-using DataGraphs: is_vertex_assigned
+using DataGraphs: is_vertex_assigned, vertex_data_type
 using Dictionaries: isinsertable, issettable
 using Graphs: edges, vertices
 using ITensorBase: ITensor, Index, inputnames, name, operator, outputnames, state
 using ITensorNetworksNext:
     ITensorNetwork, ITensorNetworkOperator, operator_support, tensornetwork
-using NamedGraphs: incident_edges, named_path_graph
+using NamedGraphs: incident_edges, named_path_graph, subgraph
 using Test: @test, @test_throws, @testset
 
 # A bondless operator network on `g`, with one input/output pair per vertex.
@@ -56,6 +56,27 @@ end
 
         # `eltype` is the type of the wrapped vertex data.
         @test eltype(op) === typeof(op[first(vertices(g))])
+    end
+
+    @testset "vertex data type is the wrapped vertex data" begin
+        g = named_path_graph(3)
+        op, inp, out = local_operator(g)
+        T = typeof(op[first(vertices(g))])
+
+        @test valtype(op) === T
+        @test vertex_data_type(op) === T
+    end
+
+    @testset "`copy` and `subgraph` keep the wrapped vertex data" begin
+        g = named_path_graph(3)
+        op, inp, out = local_operator(g)
+
+        for v in vertices(g)
+            @test copy(op)[v] == op[v]
+        end
+        for v in (1, 2)
+            @test subgraph(op, [1, 2])[v] == op[v]
+        end
     end
 
     @testset "a pair must sit on one vertex" begin
