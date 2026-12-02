@@ -26,22 +26,36 @@ struct ITensorNetworkOperator{T, V, I, P <: AbstractITensorNetwork{T, V}} <:
         I = nametype(T)
         outputnames = collect(I, outputnames)
         inputnames = collect(I, inputnames)
-        if length(outputnames) != length(inputnames)
-            throw(
-                ArgumentError(
-                    "Operator `outputnames` and `inputnames` must have equal length " *
-                        "(positional pairing), got $(length(outputnames)) and " *
-                        "$(length(inputnames))."
-                )
+        check_input(ITensorNetworkOperator, parent, outputnames, inputnames)
+        pairing = Dictionary(outputnames, inputnames)
+        return new{T, V, I, typeof(parent)}(parent, pairing)
+    end
+end
+
+function check_input(::Type{<:ITensorNetworkOperator}, parent, outputnames, inputnames)
+    if length(outputnames) != length(inputnames)
+        throw(
+            ArgumentError(
+                "Operator `outputnames` and `inputnames` must have equal length " *
+                    "(positional pairing), got $(length(outputnames)) and " *
+                    "$(length(inputnames))."
             )
-        end
-        if !allunique(vcat(outputnames, inputnames))
+        )
+    end
+    seen = sizehint!(Set{eltype(outputnames)}(), length(outputnames) + length(inputnames))
+    for opname in Iterators.flatten((outputnames, inputnames))
+        if opname ∈ seen
             throw(
                 ArgumentError("each operator output and input name must appear only once.")
             )
         end
-        for opname in Iterators.flatten((outputnames, inputnames))
-            nvertices = length(dimnamevertices(parent, opname))
+        push!(seen, opname)
+    end
+    for (output, input) in zip(outputnames, inputnames)
+        outputvertices = dimnamevertices(parent, output)
+        inputvertices = dimnamevertices(parent, input)
+        for (opname, opvertices) in ((output, outputvertices), (input, inputvertices))
+            nvertices = length(opvertices)
             if nvertices != 1
                 throw(
                     ArgumentError(
@@ -51,19 +65,16 @@ struct ITensorNetworkOperator{T, V, I, P <: AbstractITensorNetwork{T, V}} <:
                 )
             end
         end
-        for (output, input) in zip(outputnames, inputnames)
-            if only(dimnamevertices(parent, output)) != only(dimnamevertices(parent, input))
-                throw(
-                    ArgumentError(
-                        "operator output $output and its paired input $input must sit on " *
-                            "the same vertex."
-                    )
+        if only(outputvertices) != only(inputvertices)
+            throw(
+                ArgumentError(
+                    "operator output $output and its paired input $input must sit on " *
+                        "the same vertex."
                 )
-            end
+            )
         end
-        pairing = Dictionary(outputnames, inputnames)
-        return new{T, V, I, typeof(parent)}(parent, pairing)
     end
+    return nothing
 end
 
 function ITensorBase.operator(tn::AbstractITensorNetwork, outputnames, inputnames)
