@@ -1,13 +1,15 @@
 module ITensorNetworksNextAdaptExt
 
 using Adapt: Adapt, adapt
+using Dictionaries: Indices
 using Graphs: vertices
-using ITensorNetworksNext: BraView, ITensorNetwork, KetView, MessageCache, NormNetwork
-using NamedGraphs: vertextype
+using ITensorNetworksNext:
+    AbstractITensorNetwork, BraView, KetView, MessageCache, NormNetwork
+using NamedGraphs: similar_graph
 
-function Adapt.adapt_structure(to, tn::ITensorNetwork)
-    tensors = map(adapt(to), tn.tensors)
-    tn_dst = ITensorNetwork{valtype(tensors), vertextype(tn)}(undef, vertices(tn))
+function Adapt.adapt_structure(to, tn::AbstractITensorNetwork)
+    tensors = map(v -> adapt(to, tn[v]), Indices(vertices(tn)))
+    tn_dst = similar_graph(tn, valtype(tensors), vertices(tn))
     copyto!(tn_dst, tensors)
     return tn_dst
 end
