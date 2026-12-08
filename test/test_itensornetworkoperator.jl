@@ -99,11 +99,11 @@ end
             tn, [name(out[v]) for v in vs], [name(inp[vs[1]])]
         )
         # An output name can be paired with only one input.
-        @test_throws ArgumentError operator(
+        @test_throws Exception operator(
             tn, [name(out[vs[1]]), name(out[vs[1]])], [name(inp[vs[1]]), name(inp[vs[1]])]
         )
         # An input name can be paired with only one output, and no name is both.
-        @test_throws ArgumentError operator(
+        @test_throws Exception operator(
             tn, [name(out[vs[1]]), name(out[vs[2]])], [name(inp[vs[1]]), name(inp[vs[1]])]
         )
         @test_throws ArgumentError operator(

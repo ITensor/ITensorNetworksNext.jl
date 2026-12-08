@@ -1,5 +1,5 @@
 using DataGraphs: DataGraphs, get_vertex_data, is_vertex_assigned
-using Dictionaries: Dictionaries, Dictionary
+using Dictionaries: Dictionaries, Dictionary, Indices
 using Graphs: Graphs, AbstractGraph, edges, vertices
 using ITensorBase: ITensorBase, NamedTensorOperator, names, nametype, operator, state
 using NamedGraphs: NamedGraphs, decoded_vertex, encoded_graph, encoded_vertex
@@ -24,34 +24,29 @@ struct ITensorNetworkOperator{T, V, I, P <: AbstractITensorNetwork{T, V}} <:
             parent::AbstractITensorNetwork{T, V}, outputnames, inputnames
         ) where {T, V}
         I = nametype(T)
-        outputnames = collect(I, outputnames)
-        inputnames = collect(I, inputnames)
-        check_input(ITensorNetworkOperator, parent, outputnames, inputnames)
-        pairing = Dictionary(outputnames, inputnames)
+        if length(outputnames) != length(inputnames)
+            throw(
+                ArgumentError(
+                    "Operator `outputnames` and `inputnames` must have equal length " *
+                        "(positional pairing), got $(length(outputnames)) and " *
+                        "$(length(inputnames))."
+                )
+            )
+        end
+        # Throws if an output name repeats.
+        pairing = Dictionary{I, I}(outputnames, inputnames)
+        check_input(ITensorNetworkOperator, parent, pairing)
         return new{T, V, I, typeof(parent)}(parent, pairing)
     end
 end
 
-function check_input(::Type{<:ITensorNetworkOperator}, parent, outputnames, inputnames)
-    if length(outputnames) != length(inputnames)
-        throw(
-            ArgumentError(
-                "Operator `outputnames` and `inputnames` must have equal length " *
-                    "(positional pairing), got $(length(outputnames)) and " *
-                    "$(length(inputnames))."
-            )
-        )
+function check_input(::Type{<:ITensorNetworkOperator}, parent, pairing)
+    # Throws if an input name repeats.
+    inputs = Indices(collect(pairing))
+    if any(in(inputs), keys(pairing))
+        throw(ArgumentError("no operator name can be both an output and an input."))
     end
-    seen = sizehint!(Set{eltype(outputnames)}(), length(outputnames) + length(inputnames))
-    for opname in Iterators.flatten((outputnames, inputnames))
-        if opname ∈ seen
-            throw(
-                ArgumentError("each operator output and input name must appear only once.")
-            )
-        end
-        push!(seen, opname)
-    end
-    for (output, input) in zip(outputnames, inputnames)
+    for (output, input) in pairs(pairing)
         outputvertices = dimnamevertices(parent, output)
         inputvertices = dimnamevertices(parent, input)
         for (opname, opvertices) in ((output, outputvertices), (input, inputvertices))
