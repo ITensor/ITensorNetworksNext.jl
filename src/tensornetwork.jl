@@ -195,9 +195,18 @@ end
 Graphs.rem_edge!(::ITensorNetwork, _edge) = false
 Graphs.add_edge!(::ITensorNetwork, _edge) = false
 
+"""
+    dimnamevertices(tn::ITensorNetwork, name)
+
+Return the vertices of `tn` whose tensors carry the index name `name`.
+
+### Implementation Notes
+Returns a reference to the network's internal reverse index, not a copy. Do not modify
+the result; copy it first if a mutable set is needed.
+"""
 # PERF: fast lookup compared to `AbstractITensorNetwork` fallback.
 function dimnamevertices(tn::ITensorNetwork, name)
-    return copy(get(tn.dimname_vertices, name, Indices{vertextype(tn)}()))
+    return get(() -> Indices{vertextype(tn)}(), tn.dimname_vertices, name)
 end
 
 # PERF: fast lookup compared to `AbstractITensorNetwork` fallback.
