@@ -123,5 +123,5 @@ ITensorBase.outputnames(op::ITensorNetworkOperator) = collect(keys(op.pairing))
 ITensorBase.inputnames(op::ITensorNetworkOperator) = collect(op.pairing)
 
 function operator_support(tn::AbstractGraph, op::ITensorNetworkOperator)
-    return operator_support_names(tn, inputnames(op))
+    return names_support(tn, inputnames(op))
 end
