@@ -2,13 +2,15 @@ using DataGraphs: is_vertex_assigned
 using Dictionaries: Indices, isinsertable, issettable
 using Graphs: edges, vertices
 using ITensorBase: ITensor, Index, IndexName, conj, inds, name, names, nametype, operator,
-    prime, rename, setname, uniquename
-using ITensorNetworksNext: BraView, Greedy, ITensorNetwork, QuadraticFormNetwork, braname,
-    branetwork, bratensor, conj_bratensor, eachinputname, eachlinkname, factor_tensors,
-    ketnetwork, kettensor, normnetwork, operatornetwork, operatortensor, prod_tensors,
-    quadraticformnetwork, tensornetwork
+    prime, rename, setname, state, uniquename
+using ITensorNetworksNext: BraView, Greedy, ITensorNetwork, QuadraticFormNetwork,
+    beliefpropagation, bethe_free_entropy, braname, branetwork, bratensor, conj_bratensor,
+    eachinputname, eachlinkname, factor_tensors, ketnetwork, kettensor, linkinds,
+    normnetwork, operatornetwork, operatortensor, prod_tensors, quadraticformnetwork,
+    tensornetwork
 using LinearAlgebra: I, norm
-using NamedGraphs: NamedEdge, incident_edges, named_grid, named_path_graph
+using NamedGraphs:
+    NamedEdge, all_edges, incident_edges, named_comb_tree, named_grid, named_path_graph
 using Test: @test, @test_throws, @testset
 
 # Build a random `ITensorNetwork` state on the graph `g` with site dimension `d` and
@@ -36,6 +38,18 @@ function product_operator(f, g, s; d = 2)
 end
 
 identity_operator(g, s; d = 2) = product_operator(v -> Matrix(1.0I, d, d), g, s; d)
+
+# Build a random operator layer on `g` with virtual bonds of dimension `χ` on every edge.
+function random_tno(::Type{T}, g, s; d = 2, χ = 3) where {T}
+    b = Dict(e => Index(χ) for e in edges(g))
+    b = merge(b, Dict(reverse(e) => b[e] for e in edges(g)))
+    out = Dict(v => Index(d) for v in vertices(g))
+    tn = tensornetwork(vertices(g)) do v
+        return randn(T, (out[v], s[v], map(e -> b[e], incident_edges(g, v))...))
+    end
+    vs = collect(vertices(g))
+    return operator(tn, [name(out[v]) for v in vs], [name(s[v]) for v in vs])
+end
 
 function contract(bn)
     return prod_tensors(reduce(vcat, factor_tensors(bn, v) for v in vertices(bn)), Greedy())
@@ -250,6 +264,31 @@ end
             # A factor of 2 at each of the three vertices scales the norm by 2³.
             @test contract(quadraticformnetwork(op, tn))[] ≈
                 8 * contract(normnetwork(tn))[]
+        end
+    end
+
+    @testset "belief propagation with a bonded operator layer" begin
+        graphs = (named_path_graph(4), named_comb_tree((3, 2)))
+        @testset "T=$T" for T in (Float64, ComplexF64), g in graphs
+            tn, l, s = random_state(T, g)
+            op = random_tno(T, g, s)
+            qf = quadraticformnetwork(op, tn)
+
+            # Each message carries the ket, operator and bra link legs of its edge.
+            function message_inds(e)
+                return (
+                    linkinds(ketnetwork(qf), e)..., linkinds(state(op), e)...,
+                    linkinds(branetwork(qf), e)...,
+                )
+            end
+            messages = Dict(e => ones(T, message_inds(e)) for e in all_edges(g))
+            cache = beliefpropagation(
+                qf, messages; stopping_criterion = (; maxiter = 10, tol = 1.0e-12)
+            )
+
+            # Belief propagation is exact on a tree.
+            z_bp = exp(bethe_free_entropy(qf, cache))
+            @test z_bp ≈ contract(qf)[] rtol = eps(real(T))^(1 / 3)
         end
     end
 end
