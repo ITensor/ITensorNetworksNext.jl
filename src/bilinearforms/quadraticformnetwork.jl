@@ -45,20 +45,23 @@ function check_input(::Type{<:QuadraticFormNetwork}, ket, operator, braname)
 end
 
 function check_operator(ket, operator)
-    if !issetequal(vertices(operator), vertices(ket))
+    # avoid `issetequal`, as copies both `Indices` into `Set`s
+    opvertices, ketvertices = vertices(operator), vertices(ket)
+    if length(opvertices) != length(ketvertices) || !all(in(ketvertices), opvertices)
         error("the operator layer must be defined on every vertex of the ket layer.")
     end
-    inputs = eachinputname(operator)
+    inputs = Indices{nametype(ket)}(eachinputname(operator))
     for input in inputs
         if !has_dimname(ket, input)
             error("operator input name $input is not an index name of the ket layer.")
         end
-        if !issetequal(dimnamevertices(ket, input), dimnamevertices(state(operator), input))
+        # An operator input sits on exactly one vertex, so `==` needs no set comparison.
+        if dimnamevertices(ket, input) != dimnamevertices(state(operator), input)
             error("operator input name $input must be a ket site index on the same vertex.")
         end
     end
     for vertex in vertices(operator), name in names(state(operator), vertex)
-        if name ∉ inputs && has_dimname(ket, name)
+        if has_dimname(ket, name) && name ∉ inputs
             error("operator index name $name is not an input but is a ket index name.")
         end
     end
