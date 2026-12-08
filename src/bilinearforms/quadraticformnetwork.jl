@@ -96,7 +96,7 @@ operatornetwork(qf::QuadraticFormNetwork) = qf.operator
 # Each output name is renamed to the bra name of the input it is paired with, so the output legs
 # meet the bra layer and the input legs meet the ket layer.
 function operatortensor(qf::QuadraticFormNetwork, vertex)
-    op = qf.operator[vertex]
+    op = operatornetwork(qf)[vertex]
     replacements = [
         output => braname(qf, input) for
             (output, input) in zip(outputnames(op), inputnames(op))
