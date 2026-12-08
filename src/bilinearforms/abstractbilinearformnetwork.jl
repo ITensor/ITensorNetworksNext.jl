@@ -1,5 +1,5 @@
 using DataGraphs: DataGraphs, get_vertex_data, is_vertex_assigned
-using Dictionaries: Dictionaries, isinsertable, issettable
+using Dictionaries: Dictionaries, Indices, isinsertable, issettable
 using Graphs: Graphs, edges, vertices
 using ITensorBase: ITensorBase, conj, inds, nametype, rename
 using NamedGraphs: NamedGraphs, decoded_vertex, encoded_graph, encoded_vertex
@@ -28,10 +28,13 @@ function check_branamemap(ket, braname, layers...)
 end
 
 function check_branames(ket, braname, layers...)
-    if !allunique(braname)
-        error("the bra names of a bilinear-form network must be distinct.")
-    end
+    # avoid `allunique`, as grows a `Set` from empty
+    seen = Indices{eltype(braname)}(; sizehint = length(braname))
     for name in braname
+        if name ∈ seen
+            error("the bra names of a bilinear-form network must be distinct.")
+        end
+        insert!(seen, name)
         if has_dimname(ket, name) || any(layer -> has_dimname(layer, name), layers)
             error("bra name $name is already an index name of another layer.")
         end
