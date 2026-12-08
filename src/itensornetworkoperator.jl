@@ -1,8 +1,7 @@
 using DataGraphs: DataGraphs, get_vertex_data, is_vertex_assigned
 using Dictionaries: Dictionaries, Dictionary
 using Graphs: Graphs, AbstractGraph, edges, vertices
-using ITensorBase: ITensorBase, NamedTensorOperator, inputnames, names, nametype, operator,
-    outputnames, state
+using ITensorBase: ITensorBase, NamedTensorOperator, names, nametype, operator, state
 using NamedGraphs: NamedGraphs, decoded_vertex, encoded_graph, encoded_vertex
 
 """
@@ -119,9 +118,9 @@ Dictionaries.isinsertable(::ITensorNetworkOperator) = false
 
 ITensorBase.state(op::ITensorNetworkOperator) = op.parent
 Base.parent(op::ITensorNetworkOperator) = state(op)
-ITensorBase.outputnames(op::ITensorNetworkOperator) = collect(keys(op.pairing))
-ITensorBase.inputnames(op::ITensorNetworkOperator) = collect(op.pairing)
+eachoutputname(op::ITensorNetworkOperator) = (name for name in keys(op.pairing))
+eachinputname(op::ITensorNetworkOperator) = (name for name in op.pairing)
 
 function operator_support(tn::AbstractGraph, op::ITensorNetworkOperator)
-    return names_support(tn, inputnames(op))
+    return names_support(tn, eachinputname(op))
 end

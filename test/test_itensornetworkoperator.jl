@@ -2,8 +2,8 @@ using DataGraphs: is_vertex_assigned, vertex_data_type
 using Dictionaries: isinsertable, issettable
 using Graphs: edges, vertices
 using ITensorBase: ITensor, Index, inputnames, name, operator, outputnames, state
-using ITensorNetworksNext:
-    ITensorNetwork, ITensorNetworkOperator, operator_support, tensornetwork
+using ITensorNetworksNext: ITensorNetwork, ITensorNetworkOperator, eachinputname,
+    eachoutputname, operator_support, tensornetwork
 using NamedGraphs: incident_edges, named_path_graph, subgraph
 using Test: @test, @test_throws, @testset
 
@@ -33,8 +33,8 @@ end
 
         # The pairing is positional: `outputnames[i]` goes with `inputnames[i]`.
         vs = collect(vertices(g))
-        @test outputnames(op) == [name(out[v]) for v in vs]
-        @test inputnames(op) == [name(inp[v]) for v in vs]
+        @test collect(eachoutputname(op)) == [name(out[v]) for v in vs]
+        @test collect(eachinputname(op)) == [name(inp[v]) for v in vs]
 
         @test is_vertex_assigned(op, first(vs))
 
