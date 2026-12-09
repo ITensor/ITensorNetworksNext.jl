@@ -1,4 +1,3 @@
-using Adapt: Adapt, adapt
 using DataGraphs: DataGraphs, AbstractDataGraph, AbstractVertexDataGraph, edge_data,
     set_vertex_data!, underlying_graph, underlying_graph_type, vertex_data
 using Graphs: Graphs, AbstractEdge, AbstractGraph, add_edge!, add_vertex!, dst, edges,
