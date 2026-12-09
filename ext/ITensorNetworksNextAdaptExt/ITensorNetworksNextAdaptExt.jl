@@ -3,7 +3,7 @@ module ITensorNetworksNextAdaptExt
 using Adapt: Adapt, adapt
 using Graphs: vertices
 using ITensorNetworksNext:
-    AbstractITensorNetwork, BraView, KetView, MessageCache, NormNetwork
+    AbstractITensorNetwork, BraView, MessageCache, NormNetwork, ketnetwork
 using NamedGraphs: similar_graph
 
 function Adapt.adapt_structure(to, tn::AbstractITensorNetwork)
@@ -16,10 +16,9 @@ function Adapt.adapt_structure(to, tn::AbstractITensorNetwork)
 end
 
 function Adapt.adapt_structure(to, nn::NormNetwork)
-    return NormNetwork(adapt(to, nn.ket), nn.braname)
+    return NormNetwork(adapt(to, ketnetwork(nn)), nn.braname)
 end
-Adapt.adapt_structure(to, nnv::KetView) = KetView(adapt(to, nnv.parent))
-Adapt.adapt_structure(to, nnv::BraView) = BraView(adapt(to, nnv.parent))
+Adapt.adapt_structure(to, nnv::BraView) = BraView(adapt(to, parent(nnv)))
 
 Adapt.adapt_structure(to, cache::MessageCache) = map(adapt(to), cache)
 

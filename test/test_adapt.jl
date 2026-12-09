@@ -1,7 +1,7 @@
 using Graphs: edges, vertices
 using ITensorBase: Index, unnamed
-using ITensorNetworksNext: BraView, ITensorNetwork, KetView, MessageCache, NormNetwork,
-    messagecache, normnetwork, tensornetwork
+using ITensorNetworksNext: BraView, ITensorNetwork, MessageCache, NormNetwork, branetwork,
+    ketnetwork, messagecache, normnetwork, tensornetwork
 using NamedGraphs: named_grid
 using Test: @test, @testset
 
@@ -25,12 +25,10 @@ include("setup.jl")
     nn_dev = dev(nn)
     @test nn_dev isa NormNetwork
     @test nn_dev.braname == nn.braname
-    @test all(v -> unnamed(nn_dev.ket[v]) isa arrayt, vertices(nn))
-    for View in (KetView, BraView)
-        view_dev = dev(View(nn))
-        @test view_dev isa View
-        @test all(v -> unnamed(view_dev[v]) isa arrayt, vertices(nn))
-    end
+    @test all(v -> unnamed(ketnetwork(nn_dev)[v]) isa arrayt, vertices(nn))
+    bra_dev = dev(branetwork(nn))
+    @test bra_dev isa BraView
+    @test all(v -> unnamed(bra_dev[v]) isa arrayt, vertices(nn))
 
     cache = messagecache(e => randn(Index(2)) for e in edges(g))
     cache_dev = dev(cache)
