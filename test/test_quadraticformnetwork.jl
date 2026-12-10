@@ -52,7 +52,8 @@ function random_tno(::Type{T}, g, s; d = 2, χ = 3) where {T}
 end
 
 function contract(bn)
-    return prod_tensors(reduce(vcat, factor_tensors(bn, v) for v in vertices(bn)), Greedy())
+    tensors = collect(Iterators.flatten(factor_tensors(bn, v) for v in vertices(bn)))
+    return prod_tensors(tensors, Greedy())
 end
 
 @testset "`QuadraticFormNetwork`" begin
@@ -181,7 +182,7 @@ end
 
         # `factor_tensors` returns the three layers as separate operands.
         @test factor_tensors(qf, 2) ==
-            [kettensor(qf, 2), operatortensor(qf, 2), bratensor(qf, 2)]
+            (kettensor(qf, 2), operatortensor(qf, 2), bratensor(qf, 2))
     end
 
     @testset "custom name map" begin

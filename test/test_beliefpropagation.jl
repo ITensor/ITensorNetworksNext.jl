@@ -368,9 +368,9 @@ end
             v = (2, 2)
 
             # A doubled vertex splits into its two layers.
-            @test factor_tensors(nn, v) == [kettensor(nn, v), bratensor(nn, v)]
+            @test factor_tensors(nn, v) == (kettensor(nn, v), bratensor(nn, v))
             # A single-layer network's factor is a single operand.
-            @test factor_tensors(network, v) == [network[v]]
+            @test factor_tensors(network, v) == (network[v],)
 
             # The message update passes the layers as separate operands, so the contraction
             # order can interleave the incoming messages between them, and the result matches
