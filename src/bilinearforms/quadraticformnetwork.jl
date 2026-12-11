@@ -19,14 +19,6 @@ struct QuadraticFormNetwork{T, V, I, O <: ITensorNetworkOperator} <:
     ket::ITensorNetwork{T, V, I}
     operator::O
     braname::Dictionary{I, I}
-    function QuadraticFormNetwork(
-            operator::ITensorNetworkOperator,
-            ket::ITensorNetwork{T, V, I},
-            map::Dictionary{I, I}
-        ) where {T, V, I}
-        check_input(QuadraticFormNetwork, ket, operator, map)
-        return new{T, V, I, typeof(operator)}(ket, operator, map)
-    end
     global function _QuadraticFormNetwork(
             operator::ITensorNetworkOperator,
             ket::ITensorNetwork{T, V, I},
@@ -34,6 +26,11 @@ struct QuadraticFormNetwork{T, V, I, O <: ITensorNetworkOperator} <:
         ) where {T, V, I}
         return new{T, V, I, typeof(operator)}(ket, operator, map)
     end
+end
+
+function QuadraticFormNetwork(operator, ket, map)
+    check_input(QuadraticFormNetwork, ket, operator, map)
+    return _QuadraticFormNetwork(operator, ket, map)
 end
 
 function check_input(::Type{<:QuadraticFormNetwork}, ket, operator, braname)
