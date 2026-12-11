@@ -51,8 +51,8 @@ function random_tno(::Type{T}, g, s; d = 2, χ = 3) where {T}
     return operator(tn, [name(out[v]) for v in vs], [name(s[v]) for v in vs])
 end
 
-function contract(bn)
-    tensors = collect(Iterators.flatten(factor_tensors(bn, v) for v in vertices(bn)))
+function contract(qf)
+    tensors = collect(Iterators.flatten(factor_tensors(qf, v) for v in vertices(qf)))
     return prod_tensors(tensors, Greedy())
 end
 

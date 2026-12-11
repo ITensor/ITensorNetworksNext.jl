@@ -5,7 +5,7 @@ using ITensorBase: ITensorBase, conj, inds, nametype, rename
 using NamedGraphs: NamedGraphs, decoded_vertex, encoded_graph, encoded_vertex
 
 """
-    abstract type AbstractBilinearFormNetwork{T, V, I} <: AbstractITensorNetwork{T, V}
+    abstract type AbstractQuadraticFormNetwork{T, V, I} <: AbstractITensorNetwork{T, V}
 
 Supertype of the lazy multi-layer networks built from a ket layer of type
 `ITensorNetwork{T, V, I}` and a ket→bra index name mapping.
@@ -15,9 +15,9 @@ structure, [`braname`](@ref), [`kettensor`](@ref) and [`bratensor`](@ref) are de
 where it has an operator layer, [`operatornetwork`](@ref) and [`operatortensor`](@ref). The layers as whole networks are returned by [`ketnetwork`](@ref),
 [`branetwork`](@ref) and [`operatornetwork`](@ref).
 """
-abstract type AbstractBilinearFormNetwork{T, V, I} <: AbstractITensorNetwork{T, V} end
+abstract type AbstractQuadraticFormNetwork{T, V, I} <: AbstractITensorNetwork{T, V} end
 
-# The checks on a ket→bra name map shared by the bilinear-form constructors; `layers` are the
+# The checks on a ket→bra name map shared by the quadratic-form constructors; `layers` are the
 # networks other than `ket` whose index names a bra name must not reuse.
 function check_branamemap(ket, braname, layers...)
     # avoid `issubset`, as copies `keys(braname)::Indices` into a `Set`
@@ -32,7 +32,7 @@ function check_branames(ket, braname, layers...)
     seen = Indices{eltype(braname)}(; sizehint = length(braname))
     for name in braname
         if name ∈ seen
-            error("the bra names of a bilinear-form network must be distinct.")
+            error("the bra names of a quadratic-form network must be distinct.")
         end
         insert!(seen, name)
         if has_dimname(ket, name) || any(layer -> has_dimname(layer, name), layers)
@@ -44,119 +44,119 @@ end
 
 # ====================================== Graphs.jl ======================================= #
 
-Graphs.edges(bn::AbstractBilinearFormNetwork) = edges(ketnetwork(bn))
-Graphs.vertices(bn::AbstractBilinearFormNetwork) = vertices(ketnetwork(bn))
+Graphs.edges(qf::AbstractQuadraticFormNetwork) = edges(ketnetwork(qf))
+Graphs.vertices(qf::AbstractQuadraticFormNetwork) = vertices(ketnetwork(qf))
 
 # ==================================== NamedGraphs.jl ==================================== #
 
-function NamedGraphs.encoded_vertex(bn::AbstractBilinearFormNetwork, vertex)
-    return encoded_vertex(ketnetwork(bn), vertex)
+function NamedGraphs.encoded_vertex(qf::AbstractQuadraticFormNetwork, vertex)
+    return encoded_vertex(ketnetwork(qf), vertex)
 end
-function NamedGraphs.decoded_vertex(bn::AbstractBilinearFormNetwork, code::Integer)
-    return decoded_vertex(ketnetwork(bn), code)
+function NamedGraphs.decoded_vertex(qf::AbstractQuadraticFormNetwork, code::Integer)
+    return decoded_vertex(ketnetwork(qf), code)
 end
-NamedGraphs.encoded_graph(bn::AbstractBilinearFormNetwork) = encoded_graph(ketnetwork(bn))
+NamedGraphs.encoded_graph(qf::AbstractQuadraticFormNetwork) = encoded_graph(ketnetwork(qf))
 
 # ==================================== DataGraphs.jl ===================================== #
 
-function DataGraphs.is_vertex_assigned(bn::AbstractBilinearFormNetwork, vertex)
-    return isassigned(ketnetwork(bn), vertex)
+function DataGraphs.is_vertex_assigned(qf::AbstractQuadraticFormNetwork, vertex)
+    return isassigned(ketnetwork(qf), vertex)
 end
 
 # =================================== Dictionaries.jl ==================================== #
 
-Dictionaries.issettable(::AbstractBilinearFormNetwork) = false
-Dictionaries.isinsertable(::AbstractBilinearFormNetwork) = false
+Dictionaries.issettable(::AbstractQuadraticFormNetwork) = false
+Dictionaries.isinsertable(::AbstractQuadraticFormNetwork) = false
 
 # ====================================== interface ======================================= #
 
 # The name type of the indices, the same as the ket network's.
 function ITensorBase.nametype(
-        ::Type{<:AbstractBilinearFormNetwork{T, V, I}}
+        ::Type{<:AbstractQuadraticFormNetwork{T, V, I}}
     ) where {T, V, I}
     return I
 end
-ITensorBase.nametype(bn::AbstractBilinearFormNetwork) = nametype(typeof(bn))
+ITensorBase.nametype(qf::AbstractQuadraticFormNetwork) = nametype(typeof(qf))
 
 """
-    braname(bn::AbstractBilinearFormNetwork, name)
+    braname(qf::AbstractQuadraticFormNetwork, name)
 
 The bra-layer index name corresponding to the ket-layer index name `name`.
 """
-function braname(bn::AbstractBilinearFormNetwork, name)
-    if !has_dimname(ketnetwork(bn), name)
+function braname(qf::AbstractQuadraticFormNetwork, name)
+    if !has_dimname(ketnetwork(qf), name)
         error("index name $name not found underlying tensor network.")
     end
     # A name absent from the map has no separate bra copy and maps to itself: a site index of a
     # norm network, or a site index a quadratic form's operator does not act on.
-    return get(branamemap(bn), name, name)
+    return get(branamemap(qf), name, name)
 end
 
 """
-    branamemap(bn::AbstractBilinearFormNetwork)
+    branamemap(qf::AbstractQuadraticFormNetwork)
 
 The ket→bra name map, holding a bra name for each ket index name that has a separate bra copy.
 """
 function branamemap end
 
 """
-    kettensor(bn::AbstractBilinearFormNetwork, vertex)
+    kettensor(qf::AbstractQuadraticFormNetwork, vertex)
 
 The ket-layer tensor at `vertex`.
 """
-kettensor(bn::AbstractBilinearFormNetwork, vertex) = ketnetwork(bn)[vertex]
+kettensor(qf::AbstractQuadraticFormNetwork, vertex) = ketnetwork(qf)[vertex]
 
 """
-    operatortensor(bn::AbstractBilinearFormNetwork, vertex)
+    operatortensor(qf::AbstractQuadraticFormNetwork, vertex)
 
 The operator-layer tensor at `vertex`, with its index names renamed so that its input legs
 meet the ket layer and its output legs meet the bra layer.
 """
 function operatortensor end
 
-function conj_bratensor(bn::AbstractBilinearFormNetwork, vertex)
-    return rename(n -> braname(bn, n), kettensor(bn, vertex))
+function conj_bratensor(qf::AbstractQuadraticFormNetwork, vertex)
+    return rename(n -> braname(qf, n), kettensor(qf, vertex))
 end
 
 """
-    bratensor(bn::AbstractBilinearFormNetwork, vertex)
+    bratensor(qf::AbstractQuadraticFormNetwork, vertex)
 
 The bra-layer tensor at `vertex`.
 """
-bratensor(bn::AbstractBilinearFormNetwork, vertex) = conj(conj_bratensor(bn, vertex))
+bratensor(qf::AbstractQuadraticFormNetwork, vertex) = conj(conj_bratensor(qf, vertex))
 
 """
-    ketnetwork(bn::AbstractBilinearFormNetwork)
+    ketnetwork(qf::AbstractQuadraticFormNetwork)
 
-The ket-layer network of `bn`.
+The ket-layer network of `qf`.
 """
 function ketnetwork end
 
 """
-    operatornetwork(bn::AbstractBilinearFormNetwork)
+    operatornetwork(qf::AbstractQuadraticFormNetwork)
 
-The operator-layer network of `bn`, for a subtype that has an operator layer.
+The operator-layer network of `qf`, for a subtype that has an operator layer.
 """
 function operatornetwork end
 
 """
-    branetwork(bn::AbstractBilinearFormNetwork)
+    branetwork(qf::AbstractQuadraticFormNetwork)
 
-The bra-layer network of `bn`. Unless a subtype stores its bra layer as a network, this is a
+The bra-layer network of `qf`. Unless a subtype stores its bra layer as a network, this is a
 `BraView`, whose tensors are built by [`bratensor`](@ref) when accessed.
 """
-branetwork(bn::AbstractBilinearFormNetwork) = BraView(bn)
+branetwork(qf::AbstractQuadraticFormNetwork) = BraView(qf)
 
 """
-    struct BraView{T, V, I, P <: AbstractBilinearFormNetwork{T, V, I}} <: AbstractITensorNetwork{T, V}
+    struct BraView{T, V, I, P <: AbstractQuadraticFormNetwork{T, V, I}} <: AbstractITensorNetwork{T, V}
 
-The bra layer of the bilinear-form network `parent(view)`, with each vertex tensor built by
+The bra layer of the quadratic-form network `parent(view)`, with each vertex tensor built by
 [`bratensor`](@ref) when accessed. Its graph structure and mutability are those of the parent.
 """
-struct BraView{T, V, I, P <: AbstractBilinearFormNetwork{T, V, I}} <:
+struct BraView{T, V, I, P <: AbstractQuadraticFormNetwork{T, V, I}} <:
     AbstractITensorNetwork{T, V}
     parent::P
-    function BraView(parent::AbstractBilinearFormNetwork{T, V, I}) where {T, V, I}
+    function BraView(parent::AbstractQuadraticFormNetwork{T, V, I}) where {T, V, I}
         return new{T, V, I, typeof(parent)}(parent)
     end
 end

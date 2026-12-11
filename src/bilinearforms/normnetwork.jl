@@ -3,13 +3,13 @@ using ITensorBase: similar_operator
 using ITensorNetworksNext
 
 """
-    struct NormNetwork{T, V, I} <: AbstractBilinearFormNetwork{T, V, I}
+    struct NormNetwork{T, V, I} <: AbstractQuadraticFormNetwork{T, V, I}
 
 Lazy wrapper representing the norm `⟨tn|tn⟩` of `tn::ITensorNetwork{T, V, I}`,
 together with a per-edge ket→bra name mapping that, for each index in the ket layer, defines
 the name of the corresponding index in the bra layer.
 """
-struct NormNetwork{T, V, I} <: AbstractBilinearFormNetwork{T, V, I}
+struct NormNetwork{T, V, I} <: AbstractQuadraticFormNetwork{T, V, I}
     ket::ITensorNetwork{T, V, I}
     braname::Dictionary{I, I}
     function NormNetwork(
