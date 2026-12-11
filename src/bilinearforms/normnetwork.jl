@@ -12,19 +12,17 @@ the name of the corresponding index in the bra layer.
 struct NormNetwork{T, V, I} <: AbstractQuadraticFormNetwork{T, V, I}
     ket::ITensorNetwork{T, V, I}
     braname::Dictionary{I, I}
-    function NormNetwork(
-            ket::ITensorNetwork{T, V, I},
-            map::Dictionary{I, I}
-        ) where {T, V, I}
-        check_input(NormNetwork, ket, map)
-        return new{T, V, I}(ket, map)
-    end
     global function _NormNetwork(
             ket::ITensorNetwork{T, V, I},
             map::Dictionary{I, I}
         ) where {T, V, I}
         return new{T, V, I}(ket, map)
     end
+end
+
+function NormNetwork(ket, map)
+    check_input(NormNetwork, ket, map)
+    return _NormNetwork(ket, map)
 end
 
 function check_input(::Type{<:NormNetwork}, ket, braname)
