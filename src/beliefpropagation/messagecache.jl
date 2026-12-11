@@ -132,7 +132,7 @@ end
 
 function vertex_scalar(factors, messages, vertex; kwargs...)
     in_messages = incoming_edge_data(messages, [vertex])
-    tensors = [factor_tensors(factors, vertex); collect(in_messages)]
+    tensors = [collect(factor_tensors(factors, vertex)); collect(in_messages)]
     return prod_tensors(tensors, contraction_tree(tensors; kwargs...))[]
 end
 

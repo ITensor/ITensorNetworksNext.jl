@@ -242,16 +242,22 @@ end
 # operand would hide the physical index the two layers share, forcing the doubled vertex to be
 # formed before any message is absorbed (χ^(2 * degree) rather than the χ^(degree + 1) an
 # interleaved order reaches).
-factor_tensors(factors, vertex) = [factors[vertex]]
+factor_tensors(factors, vertex) = (factors[vertex],)
 function factor_tensors(factors::NormNetwork, vertex)
-    return [kettensor(factors, vertex), bratensor(factors, vertex)]
+    return (kettensor(factors, vertex), bratensor(factors, vertex))
+end
+function factor_tensors(factors::QuadraticFormNetwork, vertex)
+    return (
+        kettensor(factors, vertex), operatortensor(factors, vertex),
+        bratensor(factors, vertex),
+    )
 end
 
 # Contract the incoming messages into the source factor to form the (unnormalized) new message on
 # `edge`.
 function updated_message(algorithm::SimpleMessageUpdate, cache, factors, edge)
     messages = collect(incoming_messages(cache, edge))
-    tensors = [messages; factor_tensors(factors, src(edge))]
+    tensors = [messages; collect(factor_tensors(factors, src(edge)))]
     return prod_tensors(tensors, algorithm.order_alg)
 end
 
