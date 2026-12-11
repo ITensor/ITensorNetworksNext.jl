@@ -2,12 +2,12 @@ using DataGraphs: is_vertex_assigned
 using Dictionaries: Indices, isinsertable, issettable
 using Graphs: edges, vertices
 using ITensorBase: ITensor, Index, IndexName, conj, inds, name, names, nametype, operator,
-    prime, rename, setname, state, uniquename
+    outputnames, prime, rename, setname, state, uniquename
 using ITensorNetworksNext: BraView, Greedy, ITensorNetwork, QuadraticFormNetwork,
     beliefpropagation, bethe_free_entropy, braname, branetwork, bratensor, conj_bratensor,
-    eachinputname, eachlinkname, factor_tensors, ketnetwork, kettensor, linkinds,
-    normnetwork, operatornetwork, operatortensor, prod_tensors, quadraticformnetwork,
-    tensornetwork
+    dimnamevertices, eachinputname, eachlinkname, factor_tensors, has_dimname, ketnetwork,
+    kettensor, linkinds, normnetwork, operatornetwork, operatortensor, prod_tensors,
+    quadraticformnetwork, sitenames, tensornetwork
 using LinearAlgebra: I, norm
 using NamedGraphs:
     NamedEdge, all_edges, incident_edges, named_comb_tree, named_grid, named_path_graph
@@ -203,6 +203,54 @@ end
         @test braname(qf, sname) == custom[sname]
     end
 
+    @testset "function and dangling name maps" begin
+        g = named_path_graph(3)
+        tn, l, s = random_state(Float64, g)
+        op = identity_operator(g, s)
+        lname = name(l[NamedEdge(1 => 2)])
+        sname = name(s[2])
+
+        qf = quadraticformnetwork(prime ∘ prime, op, tn)
+        @test braname(qf, lname) == prime(prime(lname))
+        @test braname(qf, sname) == prime(prime(sname))
+
+        # A dangling ket index gets a bra name only when it is passed in `dangling`.
+        extra = Index(2)
+        tn[1] = tn[1] * ITensor(ones(2), (extra,))
+        @test braname(quadraticformnetwork(op, tn), name(extra)) == name(extra)
+        qf = quadraticformnetwork(op, tn, [name(extra)])
+        @test braname(qf, name(extra)) == prime(name(extra))
+    end
+
+    @testset "rejected name maps" begin
+        g = named_path_graph(3)
+        tn, l, s = random_state(Float64, g)
+        op = identity_operator(g, s)
+        full = map(
+            uniquename,
+            Indices{nametype(tn)}(union(eachlinkname(tn), eachinputname(op)))
+        )
+        l23 = name(l[NamedEdge(2 => 3)])
+        s2 = name(s[2])
+
+        # A map missing the bra name of a link or of an operator input is rejected.
+        for absent in (l23, s2)
+            partial = copy(full)
+            delete!(partial, absent)
+            @test_throws ErrorException QuadraticFormNetwork(op, tn, partial)
+        end
+
+        # A map giving two names the same bra name is rejected.
+        clash = copy(full)
+        clash[l23] = full[s2]
+        @test_throws ErrorException QuadraticFormNetwork(op, tn, clash)
+
+        # A bra name that is already an operator index name is rejected.
+        taken = copy(full)
+        taken[l23] = first(outputnames(op[1]))
+        @test_throws ErrorException QuadraticFormNetwork(op, tn, taken)
+    end
+
     @testset "`ketnetwork` / `operatornetwork` / `branetwork`" begin
         g = named_path_graph(3)
         tn, l, s = random_state(Float64, g)
@@ -224,6 +272,27 @@ end
         for v in vertices(tn)
             @test inds(bv[v]) == inds(bratensor(qf, v))
         end
+    end
+
+    @testset "`BraView` index lookups" begin
+        g = named_path_graph(3)
+        tn, l, s = random_state(Float64, g)
+        qf = quadraticformnetwork(identity_operator(g, s), tn)
+        bv = branetwork(qf)
+        lname = name(l[NamedEdge(1 => 2)])
+        bname = braname(qf, lname)
+
+        # Unlike a norm network's bra layer, the site names are renamed too.
+        @test inds(bv, 2) == inds(bv[2])
+        @test names(bv, 2) == names(bv[2])
+        @test issetequal(dimnamevertices(bv, bname), [1, 2])
+        @test issetequal(dimnamevertices(bv, braname(qf, name(s[2]))), [2])
+        @test isempty(dimnamevertices(bv, lname))
+        @test isempty(dimnamevertices(bv, name(s[2])))
+        @test has_dimname(bv, bname)
+        @test !has_dimname(bv, lname)
+        @test issetequal(eachlinkname(bv), [braname(qf, name(l[e])) for e in edges(g)])
+        @test sitenames(bv, 2) == [braname(qf, name(s[2]))]
     end
 
     @testset "contraction / physics" begin
