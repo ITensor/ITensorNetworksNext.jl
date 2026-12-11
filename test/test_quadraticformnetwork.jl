@@ -51,8 +51,8 @@ function random_tno(::Type{T}, g, s; d = 2, χ = 3) where {T}
     return operator(tn, [name(out[v]) for v in vs], [name(s[v]) for v in vs])
 end
 
-function contract(bn)
-    return prod_tensors(reduce(vcat, factor_tensors(bn, v) for v in vertices(bn)), Greedy())
+function contract(qf)
+    return prod_tensors(reduce(vcat, factor_tensors(qf, v) for v in vertices(qf)), Greedy())
 end
 
 @testset "`QuadraticFormNetwork`" begin

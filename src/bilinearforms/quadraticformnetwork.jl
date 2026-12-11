@@ -3,7 +3,7 @@ using ITensorBase: inputnames, outputnames, rename, state
 using ITensorNetworksNext
 
 """
-    struct QuadraticFormNetwork{T, V, I, O} <: AbstractBilinearFormNetwork{T, V, I}
+    struct QuadraticFormNetwork{T, V, I, O} <: AbstractQuadraticFormNetwork{T, V, I}
 
 Lazy wrapper representing the quadratic form `⟨tn|op|tn⟩` of `tn::ITensorNetwork{T, V, I}`
 sandwiched around the operator layer `op::ITensorNetworkOperator`, together with a per-index
@@ -15,7 +15,7 @@ names, and each paired output name is renamed to the bra layer, so the operator'
 index names must be distinct from every index name of `tn`.
 """
 struct QuadraticFormNetwork{T, V, I, O <: ITensorNetworkOperator} <:
-    AbstractBilinearFormNetwork{T, V, I}
+    AbstractQuadraticFormNetwork{T, V, I}
     ket::ITensorNetwork{T, V, I}
     operator::O
     braname::Dictionary{I, I}
