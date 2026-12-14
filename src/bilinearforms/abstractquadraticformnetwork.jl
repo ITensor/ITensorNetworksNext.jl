@@ -21,8 +21,8 @@ abstract type AbstractQuadraticFormNetwork{T, V, I} <: AbstractITensorNetwork{T,
 # networks other than `ket` whose index names a bra name must not reuse.
 function check_branamemap(ket, braname, layers...)
     # avoid `issubset`, as copies `keys(braname)::Indices` into a `Set`
-    if !all(in(keys(braname)), eachlinkname(ket))
-        error("every link name of the ket layer must have a bra name.")
+    if !all(in(keys(braname)), eachinternalname(ket))
+        error("every internal name of the ket layer must have a bra name.")
     end
     return check_branames(ket, braname, layers...)
 end
@@ -35,7 +35,7 @@ function check_branames(ket, braname, layers...)
             error("the bra names of a quadratic-form network must be distinct.")
         end
         insert!(seen, name)
-        if has_dimname(ket, name) || any(layer -> has_dimname(layer, name), layers)
+        if hasname(ket, name) || any(layer -> hasname(layer, name), layers)
             error("bra name $name is already an index name of another layer.")
         end
     end
@@ -84,11 +84,11 @@ ITensorBase.nametype(qf::AbstractQuadraticFormNetwork) = nametype(typeof(qf))
 The bra-layer index name corresponding to the ket-layer index name `name`.
 """
 function braname(qf::AbstractQuadraticFormNetwork, name)
-    if !has_dimname(ketnetwork(qf), name)
+    if !hasname(ketnetwork(qf), name)
         error("index name $name not found underlying tensor network.")
     end
-    # A name absent from the map has no separate bra copy and maps to itself: a site index of a
-    # norm network, or a site index a quadratic form's operator does not act on.
+    # A name absent from the map has no separate bra copy and maps to itself: an external index of a
+    # norm network, or an external index a quadratic form's operator does not act on.
     return get(branamemap(qf), name, name)
 end
 

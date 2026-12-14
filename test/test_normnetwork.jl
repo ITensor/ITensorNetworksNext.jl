@@ -3,10 +3,11 @@ using Dictionaries: Dictionary, Indices, isinsertable, issettable
 using Graphs: dst, edges, has_edge, neighbors, src, vertices
 using ITensorBase: ITensor, Index, IndexName, inds, inputnames, name, names, nametype,
     outputnames, prime, setname, uniquename
-using ITensorNetworksNext: BraView, Greedy, ITensorNetwork, NormNetwork, braketlinknames,
-    braname, branetwork, bratensor, conj_bratensor, contraction_tree, dimnamevertices,
-    eachlinkname, flatten_network, has_dimname, ketnetwork, kettensor, linknames,
-    normnetwork, prod_tensors, similar_message_environment, sitenames, tensornetwork
+using ITensorNetworksNext: BraView, Greedy, ITensorNetwork, NormNetwork,
+    braketinternalnames, braname, branetwork, bratensor, conj_bratensor, contraction_tree,
+    eachinternalname, externalnames, flatten_network, hasname, internalnames, ketnetwork,
+    kettensor, namevertices, normnetwork, prod_tensors, similar_message_environment,
+    tensornetwork
 using LinearAlgebra: norm
 using NamedGraphs: NamedEdge, incident_edges, named_grid, named_path_graph
 using Test: @test, @test_throws, @testset
@@ -61,14 +62,14 @@ contract_norm(nn) = prod_tensors(flatten_network(nn), Greedy())[]
         # `kettensor` returns the underlying tensor untouched.
         @test kettensor(nn, 2) === tn[2]
 
-        # Site indices appear in a single tensor, so they are *not* renamed: the ket and
+        # External indices appear in a single tensor, so they are *not* renamed: the ket and
         # bra layers share them (they get contracted, forming the physical overlap).
         sname = name(s[2])
         @test braname(nn, sname) == sname
         @test sname in name.(inds(kettensor(nn, 2)))
         @test sname in name.(inds(conj_bratensor(nn, 2)))
 
-        # Link indices are shared by two tensors, so they *are* renamed in the bra layer
+        # Internal indices are shared by two tensors, so they *are* renamed in the bra layer
         # to keep the two layers' bonds distinct.
         lname = name(l[NamedEdge(1 => 2)])
         @test braname(nn, lname) != lname
@@ -88,7 +89,7 @@ contract_norm(nn) = prod_tensors(flatten_network(nn), Greedy())[]
         tn, l, s = random_state(Float64, g)
 
         # A user-supplied map dictates the bra-layer name for each link.
-        custom = map(uniquename, Indices(eachlinkname(tn)))
+        custom = map(uniquename, Indices(eachinternalname(tn)))
         nn = NormNetwork(tn, custom)
 
         lname = name(l[NamedEdge(1 => 2)])
@@ -135,10 +136,10 @@ contract_norm(nn) = prod_tensors(flatten_network(nn), Greedy())[]
 
         # The part of `tn` on vertices 1 and 2, as one rank of a distributed network holds it.
         part = ITensorNetwork(Dict(v => tn[v] for v in (1, 2)))
-        nn = NormNetwork(part, map(uniquename, Indices(eachlinkname(tn))))
+        nn = NormNetwork(part, map(uniquename, Indices(eachinternalname(tn))))
 
         # The bond to vertex 3 is not a link of `part`, but it is in the map, so it gets its
-        # own bra name and the two layers at vertex 2 share only the site index.
+        # own bra name and the two layers at vertex 2 share only the external index.
         lname = name(l[NamedEdge(2 => 3)])
         @test braname(nn, lname) != lname
         shared =
@@ -177,20 +178,20 @@ contract_norm(nn) = prod_tensors(flatten_network(nn), Greedy())[]
         lname = name(l[NamedEdge(1 => 2)])
         bname = braname(nn, lname)
 
-        # The bra layer has the bra link names and the same site names as the ket layer.
+        # The bra layer has the bra internal names and the same external names as the ket layer.
         @test inds(bv, 2) == inds(bv[2])
         @test names(bv, 2) == names(bv[2])
-        @test issetequal(dimnamevertices(bv, bname), [1, 2])
-        @test issetequal(dimnamevertices(bv, name(s[2])), [2])
-        @test isempty(dimnamevertices(bv, lname))
-        @test has_dimname(bv, bname)
-        @test !has_dimname(bv, lname)
-        @test issetequal(eachlinkname(bv), [braname(nn, name(l[e])) for e in edges(g)])
-        @test sitenames(bv, 2) == [name(s[2])]
+        @test issetequal(namevertices(bv, bname), [1, 2])
+        @test issetequal(namevertices(bv, name(s[2])), [2])
+        @test isempty(namevertices(bv, lname))
+        @test hasname(bv, bname)
+        @test !hasname(bv, lname)
+        @test issetequal(eachinternalname(bv), [braname(nn, name(l[e])) for e in edges(g)])
+        @test externalnames(bv, 2) == [name(s[2])]
     end
 
-    @testset "`braketlinknames`" begin
-        # Two link indices per edge, so a misaligned ket/bra pairing changes the result.
+    @testset "`braketinternalnames`" begin
+        # Two internal indices per edge, so a misaligned ket/bra pairing changes the result.
         g = named_grid((2, 3))
         l = Dict(e => [Index(2), Index(3)] for e in edges(g))
         l = merge(l, Dict(reverse(e) => l[e] for e in edges(g)))
@@ -202,13 +203,14 @@ contract_norm(nn) = prod_tensors(flatten_network(nn), Greedy())[]
         env = similar_message_environment(nn)
 
         for e in [collect(edges(g)); reverse.(edges(g))]
-            branames, ketnames = braketlinknames(nn, e)
-            @test ketnames == linknames(tn, e)
+            branames, ketnames = braketinternalnames(nn, e)
+            @test ketnames == internalnames(tn, e)
             @test branames == [braname(nn, n) for n in ketnames]
             # Read from the bra tensors themselves, not through the `BraView` name lookup.
             bra_src, bra_dst = names(bratensor(nn, src(e))), names(bratensor(nn, dst(e)))
             @test branames == [n for n in bra_src if n in bra_dst]
-            @test braketlinknames(nn, e) == (linknames(branetwork(nn), e), linknames(tn, e))
+            @test braketinternalnames(nn, e) ==
+                (internalnames(branetwork(nn), e), internalnames(tn, e))
 
             # The initial message pairs each bra leg with the ket leg of the same bond.
             @test outputnames(env[e]) == branames
@@ -282,7 +284,7 @@ contract_norm(nn) = prod_tensors(flatten_network(nn), Greedy())[]
             @test contract_norm(normnetwork(tn)) ≈ 1
 
             # The contracted norm does not depend on the chosen bra-layer name map.
-            custom = map(uniquename, Indices(eachlinkname(tn)))
+            custom = map(uniquename, Indices(eachinternalname(tn)))
             @test contract_norm(NormNetwork(tn, custom)) ≈ contract_norm(normnetwork(tn))
         end
     end

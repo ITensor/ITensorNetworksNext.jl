@@ -69,8 +69,8 @@ function flatten_network(nn::NormNetwork)
     )
 end
 
-function braketlinknames(nn::NormNetwork, edge)
-    ketnames = linknames(ketnetwork(nn), edge)
+function braketinternalnames(nn::NormNetwork, edge)
+    ketnames = internalnames(ketnetwork(nn), edge)
     branames = map(Base.Fix1(braname, nn), ketnames)
     return branames, ketnames
 end
@@ -79,17 +79,17 @@ end
     normnetwork([f::Base.Callable], tn::ITensorNetwork, [dangling]) -> NormNetwork
 
 Build the double-layer norm network `⟨tn|tn⟩`, represented lazily as a `NormNetwork` object.
-Each ket index name in `union(eachlinkname(tn), dangling)` gets the bra name `f(name)`,
+Each ket index name in `union(eachinternalname(tn), dangling)` gets the bra name `f(name)`,
 where `f` defaults to `derive_braname`, which primes the name, and `dangling` is empty by
 default. An error is thrown if two bra names coincide or a bra name is already an index name
 of `tn`.
 To pass the ket→bra name map `braname` directly, use the constructor
-`NormNetwork(tn, braname)`, which also checks that `braname` includes every link name of `tn`.
+`NormNetwork(tn, braname)`, which also checks that `braname` includes every internal name of `tn`.
 """
 function normnetwork(f::Base.Callable, tn::ITensorNetwork, dangling = nametype(tn)[])
-    names = union!(Indices{nametype(tn)}(eachlinkname(tn)), dangling)
+    names = union!(Indices{nametype(tn)}(eachinternalname(tn)), dangling)
     braname = narrow_map(f, names)
-    # Every link name is a key by construction, so only the bra names need checking.
+    # Every internal name is a key by construction, so only the bra names need checking.
     check_branames(tn, braname)
     return _NormNetwork(tn, braname)
 end

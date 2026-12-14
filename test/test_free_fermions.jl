@@ -64,7 +64,7 @@ function free_fermion_correlators(g, occupied, bonds)
 end
 
 # Create a fermion on each site in `occupied`, then apply `exp(-τ h)` on the bonds `(v1, v2, τ)`
-# by belief-propagation simple update. Returns the network and its site indices.
+# by belief-propagation simple update. Returns the network and its external indices.
 function bp_evolve(sector, g, occupied, bonds)
     sites = Dict(v => Index([sector(0) => 1, sector(1) => 1]) for v in vertices(g))
     ψ = tensornetwork(v -> ones(sites[v]), vertices(g))

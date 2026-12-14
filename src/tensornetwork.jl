@@ -11,13 +11,13 @@ using SplitApplyCombine: mapview
 
 struct ITensorNetwork{T, V, I} <: AbstractITensorNetwork{T, V}
     tensors::Dictionary{V, T}
-    dimname_vertices::Dictionary{I, Indices{V}}
+    name_vertices::Dictionary{I, Indices{V}}
     underlying_graph::NamedGraph{V}
     function ITensorNetwork{T, V, I}(::UndefInitializer, vertices) where {T, V, I}
         tensors = Dictionary{V, T}()
-        dimname_vertices = Dictionary{I, Indices{V}}()
+        name_vertices = Dictionary{I, Indices{V}}()
         underlying_graph = NamedGraph(vertices)
-        return new{T, V, I}(tensors, dimname_vertices, underlying_graph)
+        return new{T, V, I}(tensors, name_vertices, underlying_graph)
     end
 end
 
@@ -70,12 +70,12 @@ function Graphs.rem_vertex!(tn::ITensorNetwork, vertex)
 
         # Delete the vertex from that `ind`s vertex list
         # (this index may still be one incident to one other vertex)
-        vertex_list = tn.dimname_vertices[name]
+        vertex_list = tn.name_vertices[name]
         delete!(vertex_list, vertex)
 
         # If that index is now no longer associated with any vertices, it was dangling,
         # and that index should be deleted from the keys of reverse index mapping
-        isempty(vertex_list) && delete!(tn.dimname_vertices, name)
+        isempty(vertex_list) && delete!(tn.name_vertices, name)
     end
 
     delete!(tn.tensors, vertex)
@@ -85,7 +85,7 @@ end
 
 # Internal (unsafe)
 function delete_ind_edge!(tn, ind)
-    vertex_list = tn.dimname_vertices[ind]
+    vertex_list = tn.name_vertices[ind]
 
     if length(vertex_list) == 2
         src, dst = vertex_list
@@ -97,10 +97,10 @@ end
 
 # Internal (unsafe)
 function delete_ind_vertex!(tn, ind, vertex)
-    vertex_list = tn.dimname_vertices[ind]
+    vertex_list = tn.name_vertices[ind]
 
     delete!(vertex_list, vertex)
-    isempty(vertex_list) && delete!(tn.dimname_vertices, ind)
+    isempty(vertex_list) && delete!(tn.name_vertices, ind)
 
     return tn
 end
@@ -118,7 +118,7 @@ DataGraphs.get_vertex_data(tn::ITensorNetwork, v) = tn.tensors[v]
 
 function check_input(::typeof(set_vertex_data!), tn, tensor, vertex)
     for name in names(tensor)
-        vertices = get(tn.dimname_vertices, name, Indices{vertextype(tn)}())
+        vertices = get(tn.name_vertices, name, Indices{vertextype(tn)}())
         if length(setdiff(vertices, Set([vertex]))) > 1
             throw(
                 ArgumentError(
@@ -165,7 +165,7 @@ function update_tensornetwork_metadata!(tn, vertex, oldnames, newnames)
 
         # Now `name` must be a new index that's not in `oldinds`
 
-        vertex_list = get!(tn.dimname_vertices, name, Indices{vertextype(tn)}())
+        vertex_list = get!(tn.name_vertices, name, Indices{vertextype(tn)}())
         if length(vertex_list) > 1
             throw(
                 ArgumentError(
@@ -196,7 +196,7 @@ Graphs.rem_edge!(::ITensorNetwork, _edge) = false
 Graphs.add_edge!(::ITensorNetwork, _edge) = false
 
 """
-    dimnamevertices(tn::ITensorNetwork, name)
+    namevertices(tn::ITensorNetwork, name)
 
 Return the vertices of `tn` whose tensors carry the index name `name`.
 
@@ -205,17 +205,17 @@ Returns a reference to the network's internal reverse index, not a copy. Do not 
 the result; copy it first if a mutable set is needed.
 """
 # PERF: fast lookup compared to `AbstractITensorNetwork` fallback.
-function dimnamevertices(tn::ITensorNetwork, name)
-    return get(() -> Indices{vertextype(tn)}(), tn.dimname_vertices, name)
+function namevertices(tn::ITensorNetwork, name)
+    return get(() -> Indices{vertextype(tn)}(), tn.name_vertices, name)
 end
 
 # PERF: fast lookup compared to `AbstractITensorNetwork` fallback.
-has_dimname(tn::ITensorNetwork, name) = haskey(tn.dimname_vertices, name)
+hasname(tn::ITensorNetwork, name) = haskey(tn.name_vertices, name)
 
 # PERF: still linear compared to generic method, but in practice 5x faster
-function eachlinkname(tn::ITensorNetwork)
+function eachinternalname(tn::ITensorNetwork)
     return (
-        name for (name, vertices) in pairs(tn.dimname_vertices) if length(vertices) == 2
+        name for (name, vertices) in pairs(tn.name_vertices) if length(vertices) == 2
     )
 end
 

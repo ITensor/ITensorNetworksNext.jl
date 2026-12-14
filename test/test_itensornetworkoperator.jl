@@ -110,7 +110,7 @@ end
             tn, [name(out[vs[1]]), name(inp[vs[1]])], [name(inp[vs[1]]), name(out[vs[2]])]
         )
 
-        # An operator leg must be dangling: a link name touches two vertices.
+        # An operator leg must be dangling: a internal name touches two vertices.
         l = Index(2)
         linked = tensornetwork(vertices(g)) do v
             return randn((inp[v], l))

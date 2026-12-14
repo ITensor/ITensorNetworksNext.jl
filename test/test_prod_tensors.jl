@@ -1,7 +1,7 @@
 using Graphs: edges, vertices
 using ITensorBase: Index, NamedTensorOperator, inputnames, operator, outputnames, state
 using ITensorNetworksNext:
-    Greedy, ITensorNetwork, linkinds, prod_tensors, siteinds, tensornetwork
+    Greedy, ITensorNetwork, externalinds, internalinds, prod_tensors, tensornetwork
 using NamedGraphs: incident_edges, named_grid
 using OMEinsumContractionOrders: ExhaustiveSearch, GreedyMethod, TreeSA
 using Test: @test, @testset

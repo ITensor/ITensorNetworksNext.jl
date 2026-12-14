@@ -3,8 +3,9 @@ using DataGraphs:
 using Graphs: add_edge!, add_vertex!, dst, edges, edgetype, has_edge, has_vertex,
     is_directed, ne, nv, rem_edge!, rem_vertex!, src, vertices
 using ITensorBase: Index, inds, name, operator
-using ITensorNetworksNext: ITensorNetwork, eachlinkname, has_ind, linkaxes, linkinds,
-    linknames, names_support, operator_support, siteaxes, siteinds, sitenames, tensornetwork
+using ITensorNetworksNext: ITensorNetwork, eachinternalname, externalaxes, externalinds,
+    externalnames, hasind, internalaxes, internalinds, internalnames, names_support,
+    operator_support, tensornetwork
 using NamedGraphs: convert_vertextype, incident_edges, named_grid, named_path_graph,
     similar_graph, subgraph, vertextype
 using Test: @test, @test_throws, @testset
@@ -32,14 +33,14 @@ using Test: @test, @test_throws, @testset
         s_default = sprint(show, tn)
         @test occursin("vertices", s_default)
 
-        # No link indices so should have no edges
+        # No internal indices so should have no edges
         @test ne(tn) == 0
 
         j = Index(2)
         tn[1, 1] = randn(j)
         tn[2, 1] = randn(j)
 
-        # No link indices so should have no edges
+        # No internal indices so should have no edges
         @test ne(tn) == 1
         @test has_edge(tn, (1, 1) => (2, 1))
 
@@ -83,16 +84,16 @@ using Test: @test, @test_throws, @testset
             return randn(Tuple(indices))
         end
 
-        @test has_ind(tn, i)
-        @test has_ind(tn, j)
-        @test has_ind(tn, k)
+        @test hasind(tn, i)
+        @test hasind(tn, j)
+        @test hasind(tn, k)
 
         ip = Index(2)
 
         tn[1] = tn[1] * randn((i, ip))
-        @test has_ind(tn, ip)
-        @test has_ind(tn, j)
-        @test has_ind(tn, k)
+        @test hasind(tn, ip)
+        @test hasind(tn, j)
+        @test hasind(tn, k)
 
         @test issetequal(inds(tn[1]), (ip,))
         @test issetequal(inds(tn[2]), (i, j))
@@ -111,19 +112,19 @@ using Test: @test, @test_throws, @testset
         end
 
         E = edgetype(tn)
-        @test linkinds(tn, 1 => 2) == [l[E(1 => 2)]]
-        @test linkinds(tn, E(1 => 2)) == [l[E(1 => 2)]]
+        @test internalinds(tn, 1 => 2) == [l[E(1 => 2)]]
+        @test internalinds(tn, E(1 => 2)) == [l[E(1 => 2)]]
 
-        @test linkaxes(tn, 1 => 2) == (l[E(1 => 2)],)
-        @test linkaxes(tn, E(1 => 2)) == (l[E(1 => 2)],)
+        @test internalaxes(tn, 1 => 2) == (l[E(1 => 2)],)
+        @test internalaxes(tn, E(1 => 2)) == (l[E(1 => 2)],)
 
-        @test linknames(tn, 1 => 2) == [name(l[E(1 => 2)])]
-        @test linknames(tn, E(1 => 2)) == [name(l[E(1 => 2)])]
-        @test issetequal(eachlinkname(tn), [name(l[e]) for e in edges(g)])
+        @test internalnames(tn, 1 => 2) == [name(l[E(1 => 2)])]
+        @test internalnames(tn, E(1 => 2)) == [name(l[E(1 => 2)])]
+        @test issetequal(eachinternalname(tn), [name(l[e]) for e in edges(g)])
 
-        @test siteinds(tn, 1) == [s[1]]
-        @test siteaxes(tn, 2) == (s[2],)
-        @test sitenames(tn, 3) == [name(s[3])]
+        @test externalinds(tn, 1) == [s[1]]
+        @test externalaxes(tn, 2) == (s[2],)
+        @test externalnames(tn, 3) == [name(s[3])]
     end
 
     @testset "`names_support` and `operator_support`" begin
@@ -144,7 +145,7 @@ using Test: @test, @test_throws, @testset
         @test isempty(names_support(tn, [name(Index(2))]))
         @test issetequal(names_support(tn, [name(s[3]), name(Index(2))]), Set([3]))
 
-        # A link index is carried by both endpoints of its edge.
+        # A internal index is carried by both endpoints of its edge.
         @test_throws ArgumentError names_support(tn, [name(l[first(edges(g))])])
 
         o12 = operator(randn(2, 2, 2, 2), (Index(2), Index(2)), (s[1], s[2]))
