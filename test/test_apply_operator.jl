@@ -2,10 +2,9 @@ using GradedArrays: U1, gradedrange
 using Graphs: dst, edges, src, vertices
 using ITensorBase: Index, apply, inputnames, name, names, nametype, operator, outputnames,
     setname, uniquename
-using ITensorNetworksNext: BPApplyGate, SimpleBPGateUpdate, apply_operator,
-    apply_operator!, apply_operators, apply_operators!, bp_gate_factorize!,
-    bp_gate_restore!, bp_gate_split, insertlink!, message_environment, message_gauge,
-    normnetwork, tensornetwork
+using ITensorNetworksNext: BPApplyGate, SimpleBPGateUpdate, apply_operator, apply_operator!,
+    apply_operators, apply_operators!, bp_gate_factorize!, bp_gate_restore!, bp_gate_split,
+    insertlink!, message_environment, message_gauge, normnetwork, tensornetwork
 using LinearAlgebra: norm
 using MatrixAlgebraKit: svd_trunc, truncrank
 using NamedGraphs: named_cycle_graph, named_grid, named_path_graph
@@ -188,4 +187,3 @@ end
         @test prod(gated) ≈ apply(gates[1], prod(network)) rtol = rtol
     end
 end
-
