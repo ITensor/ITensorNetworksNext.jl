@@ -1,8 +1,8 @@
 using GradedArrays: U1
 using Graphs: dst, edges, src, vertices
 using ITensorBase: Index, apply, inds, operator, prime
-using ITensorNetworksNext: apply_operator, apply_operators, insertlink!,
-    message_environment, normnetwork, tensornetwork
+using ITensorNetworksNext: apply_operator, apply_operators, insertind!, message_environment,
+    normnetwork, tensornetwork
 using NamedGraphs: named_comb_tree, named_cycle_graph
 using TensorAlgebra: project, project_aux
 using TensorKitSectors: FermionNumber
@@ -69,7 +69,7 @@ function bp_evolve(sector, g, occupied, bonds)
     sites = Dict(v => Index([sector(0) => 1, sector(1) => 1]) for v in vertices(g))
     ψ = tensornetwork(v -> ones(sites[v]), vertices(g))
     for e in edges(g)
-        insertlink!(ψ, e)
+        insertind!(ψ, e)
     end
     env = message_environment(one, normnetwork(ψ))
     for v in occupied

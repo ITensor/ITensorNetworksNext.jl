@@ -8,9 +8,9 @@ using ITensorBase: ITensor, Index, apply, inds, name, noprime, outputnames, prim
 using ITensorNetworksNext: ITensorNetworksNext, ContractionTreeAlgorithm, Greedy,
     ITensorNetwork, MessageCache, SimpleMessageUpdate, StopWhenConverged, beliefpropagation,
     bethe_free_energy, bethe_free_entropy, bratensor, contraction_tree, edge_scalar,
-    edge_scalars, factor_tensors, incoming_messages, insertlink!, internalaxes,
-    internalinds, kettensor, message_environment, messagecache, normnetwork, prod_tensors,
-    region_scalar, subgraph, tensornetwork, updated_message, vertex_scalar, vertex_scalars
+    edge_scalars, factor_tensors, incoming_messages, insertind!, internalaxes, internalinds,
+    kettensor, message_environment, messagecache, normnetwork, prod_tensors, region_scalar,
+    subgraph, tensornetwork, updated_message, vertex_scalar, vertex_scalars
 using LinearAlgebra: LinearAlgebra, norm, tr
 using NamedGraphs: NamedEdge, all_edges, incident_edges, named_comb_tree, named_grid,
     named_path_graph, vertextype
@@ -34,8 +34,8 @@ function spin_ice_tensornetwork(g)
                 t_data[i + 1, j + 1, k + 1, l + 1] = 1
             end
         end
-        internalinds = [links[e] for e in es]
-        t = t_data[internalinds...]
+        vertex_inds = [links[e] for e in es]
+        t = t_data[vertex_inds...]
         set!(ts, v, t)
     end
     return ITensorNetwork(ts)
@@ -226,7 +226,7 @@ end
 
             #Chain of tensors
             dims = (2, 1)
-            g = DataGraph(named_grid(dims)) # graph to hold the links.
+            g = DataGraph(named_grid(dims)) # graph to hold the internal indices.
             for edge in edges(g)
                 g[edge] = Index(2)
             end
@@ -249,7 +249,7 @@ end
 
             #Tree of tensors
             dims = (4, 3)
-            g = DataGraph(named_comb_tree(dims)) # graph to hold the links.
+            g = DataGraph(named_comb_tree(dims)) # graph to hold the internal indices.
             for edge in edges(g)
                 g[edge] = Index(3)
             end
@@ -310,7 +310,7 @@ end
                 return randn(rng, T, (site_axes[v],))
             end
             for edge in edges(g)
-                insertlink!(network, edge)
+                insertind!(network, edge)
             end
             nn = normnetwork(network)
 
@@ -362,7 +362,7 @@ end
                 return randn(rng, (Index(site_range),))
             end
             for edge in edges(g)
-                insertlink!(network, edge)
+                insertind!(network, edge)
             end
             nn = normnetwork(network)
             v = (2, 2)

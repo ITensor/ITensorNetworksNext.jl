@@ -88,7 +88,7 @@ contract_norm(nn) = prod_tensors(flatten_network(nn), Greedy())[]
         g = named_path_graph(3)
         tn, l, s = random_state(Float64, g)
 
-        # A user-supplied map dictates the bra-layer name for each link.
+        # A user-supplied map dictates the bra-layer name for each internal index.
         custom = map(uniquename, Indices(eachinternalname(tn)))
         nn = NormNetwork(tn, custom)
 

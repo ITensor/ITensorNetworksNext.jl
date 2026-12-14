@@ -105,12 +105,12 @@ end
 
 hasind(tn::AbstractGraph, ind) = hasname(tn, name(ind))
 
-function insertlink!(tn::AbstractGraph, e)
+function insertind!(tn::AbstractGraph, e::AbstractEdge)
     T = eltype(inds(tn, src(e)))
 
-    linkind = NamedUnitRange(trivialrange(unnamedtype(T)), uniquename(nametype(T)))
+    internalind = NamedUnitRange(trivialrange(unnamedtype(T)), uniquename(nametype(T)))
 
-    x = similar(tn[src(e)], (linkind,))
+    x = similar(tn[src(e)], (internalind,))
     fill!(x, true)
 
     tn[src(e)] *= x
