@@ -279,7 +279,7 @@ end
 function message_update!(algorithm::SimpleMessageUpdate, cache, factors::NormNetwork, edge)
     new_tensor = updated_message(algorithm, cache, factors, edge)
 
-    branames, ketnames = braketinternalnames(factors, edge)
+    branames, ketnames = braket_internalnames(factors, edge)
 
     new_message = operator(new_tensor, branames, ketnames)
     if algorithm.normalize

@@ -69,7 +69,7 @@ function flatten_network(nn::NormNetwork)
     )
 end
 
-function braketinternalnames(nn::NormNetwork, edge)
+function braket_internalnames(nn::NormNetwork, edge)
     ketnames = internalnames(ketnetwork(nn), edge)
     branames = map(Base.Fix1(braname, nn), ketnames)
     return branames, ketnames

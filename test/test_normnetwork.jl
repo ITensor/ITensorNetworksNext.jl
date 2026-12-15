@@ -4,7 +4,7 @@ using Graphs: dst, edges, has_edge, neighbors, src, vertices
 using ITensorBase: ITensor, Index, IndexName, inds, inputnames, name, names, nametype,
     outputnames, prime, setname, uniquename
 using ITensorNetworksNext: BraView, Greedy, ITensorNetwork, NormNetwork,
-    braketinternalnames, braname, branetwork, bratensor, conj_bratensor, contraction_tree,
+    braket_internalnames, braname, branetwork, bratensor, conj_bratensor, contraction_tree,
     eachinternalname, externalnames, flatten_network, hasname, internalnames, ketnetwork,
     kettensor, namevertices, normnetwork, prod_tensors, similar_message_environment,
     tensornetwork
@@ -190,7 +190,7 @@ contract_norm(nn) = prod_tensors(flatten_network(nn), Greedy())[]
         @test externalnames(bv, 2) == [name(s[2])]
     end
 
-    @testset "`braketinternalnames`" begin
+    @testset "`braket_internalnames`" begin
         # Two internal indices per edge, so a misaligned ket/bra pairing changes the result.
         g = named_grid((2, 3))
         l = Dict(e => [Index(2), Index(3)] for e in edges(g))
@@ -203,13 +203,13 @@ contract_norm(nn) = prod_tensors(flatten_network(nn), Greedy())[]
         env = similar_message_environment(nn)
 
         for e in [collect(edges(g)); reverse.(edges(g))]
-            branames, ketnames = braketinternalnames(nn, e)
+            branames, ketnames = braket_internalnames(nn, e)
             @test ketnames == internalnames(tn, e)
             @test branames == [braname(nn, n) for n in ketnames]
             # Read from the bra tensors themselves, not through the `BraView` name lookup.
             bra_src, bra_dst = names(bratensor(nn, src(e))), names(bratensor(nn, dst(e)))
             @test branames == [n for n in bra_src if n in bra_dst]
-            @test braketinternalnames(nn, e) ==
+            @test braket_internalnames(nn, e) ==
                 (internalnames(branetwork(nn), e), internalnames(tn, e))
 
             # The initial message pairs each bra leg with the ket leg of the same bond.
