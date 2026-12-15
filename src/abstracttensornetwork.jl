@@ -40,46 +40,48 @@ ITensorBase.inds(tn::AbstractITensorNetwork, v) = inds(tn[v])
 Base.axes(tn::AbstractITensorNetwork, v) = axes(tn[v])
 ITensorBase.names(tn::AbstractITensorNetwork, v) = names(tn[v])
 
-linkinds(tn::AbstractGraph, edge::Pair) = linkinds(tn, edgetype(tn)(edge))
-# Pick the link indices from the `src` side, identified by name match with `dst`.
-# A range-strict intersection (`inds(src) ∩ inds(dst)`) would drop graded links
+internalinds(tn::AbstractGraph, edge::Pair) = internalinds(tn, edgetype(tn)(edge))
+# Pick the internal indices from the `src` side, identified by name match with `dst`.
+# A range-strict intersection (`inds(src) ∩ inds(dst)`) would drop graded internal indices
 # whose two endpoints carry dual-related ranges.
-function linkinds(tn::AbstractGraph, edge::AbstractEdge)
-    ln = linknames(tn, edge)
+function internalinds(tn::AbstractGraph, edge::AbstractEdge)
+    ln = internalnames(tn, edge)
     return [i for i in inds(tn, src(edge)) if name(i) in ln]
 end
 
-function linkaxes(tn::AbstractGraph, edge::Pair)
-    return linkaxes(tn, edgetype(tn)(edge))
+function internalaxes(tn::AbstractGraph, edge::Pair)
+    return internalaxes(tn, edgetype(tn)(edge))
 end
-function linkaxes(tn::AbstractGraph, edge::AbstractEdge)
-    ln = linknames(tn, edge)
+function internalaxes(tn::AbstractGraph, edge::AbstractEdge)
+    ln = internalnames(tn, edge)
     return Tuple(ax for ax in axes(tn, src(edge)) if name(ax) in ln)
 end
-function linknames(tn::AbstractGraph, edge::Pair)
-    return linknames(tn, edgetype(tn)(edge))
+function internalnames(tn::AbstractGraph, edge::Pair)
+    return internalnames(tn, edgetype(tn)(edge))
 end
-function linknames(tn::AbstractGraph, edge::AbstractEdge)
+function internalnames(tn::AbstractGraph, edge::AbstractEdge)
     dstnames = names(tn, dst(edge))
     return [n for n in names(tn, src(edge)) if n in dstnames]
 end
-eachlinkname(tn::AbstractGraph) = Iterators.flatten(linknames(tn, e) for e in edges(tn))
+function eachinternalname(tn::AbstractGraph)
+    return Iterators.flatten(internalnames(tn, e) for e in edges(tn))
+end
 
-function siteinds(tn::AbstractGraph, v)
+function externalinds(tn::AbstractGraph, v)
     s = inds(tn, v)
     for v′ in neighbors(tn, v)
         s = setdiff(s, inds(tn, v′))
     end
     return s
 end
-function siteaxes(tn::AbstractGraph, v)
+function externalaxes(tn::AbstractGraph, v)
     s = axes(tn, v)
     for v′ in neighbors(tn, v)
         s = setdiff(s, axes(tn, v′))
     end
     return Tuple(s)
 end
-function sitenames(tn::AbstractGraph, v)
+function externalnames(tn::AbstractGraph, v)
     s = names(tn, v)
     for v′ in neighbors(tn, v)
         s = setdiff(s, names(tn, v′))
@@ -87,12 +89,12 @@ function sitenames(tn::AbstractGraph, v)
     return s
 end
 
-# Return the non-link vertices associated with an dim name
-function dimnamevertices(tn::AbstractGraph, name)
+# Return the vertices whose tensors carry the index name `name`
+function namevertices(tn::AbstractGraph, name)
     return Indices(filter(v -> name ∈ names(tn, v), vertices(tn)))
 end
 
-function has_dimname(tn::AbstractGraph, name)
+function hasname(tn::AbstractGraph, name)
     for v in vertices(tn)
         if name ∈ names(tn, v)
             return true
@@ -101,14 +103,16 @@ function has_dimname(tn::AbstractGraph, name)
     return false
 end
 
-has_ind(tn::AbstractGraph, ind) = has_dimname(tn, name(ind))
+hasind(tn::AbstractGraph, ind) = hasname(tn, name(ind))
 
-function insertlink!(tn::AbstractGraph, e)
+function insert_edge_ind!(tn::AbstractGraph, e::AbstractEdge)
     T = eltype(inds(tn, src(e)))
-
-    linkind = NamedUnitRange(trivialrange(unnamedtype(T)), uniquename(nametype(T)))
-
-    x = similar(tn[src(e)], (linkind,))
+    internalind = NamedUnitRange(trivialrange(unnamedtype(T)), uniquename(nametype(T)))
+    insert_edge_ind!(tn, e, internalind)
+    return tn
+end
+function insert_edge_ind!(tn::AbstractGraph, e::AbstractEdge, internalind)
+    x = similar(tn[src(e)], (internalind,))
     fill!(x, true)
 
     tn[src(e)] *= x
@@ -127,12 +131,12 @@ function names_support(tn::AbstractGraph, opnames)
     support = Indices{vertextype(tn)}()
 
     for name in opnames
-        vertices = dimnamevertices(tn, name)
+        vertices = namevertices(tn, name)
 
         if length(vertices) > 1
             throw(
                 ArgumentError(
-                    "operator dim name $name associated with multiple vertices in tensor network."
+                    "operator index name $name associated with multiple vertices in tensor network."
                 )
             )
         end

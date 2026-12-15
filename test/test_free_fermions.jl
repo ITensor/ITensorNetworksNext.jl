@@ -1,7 +1,7 @@
 using GradedArrays: U1
 using Graphs: dst, edges, src, vertices
 using ITensorBase: Index, apply, inds, operator, prime
-using ITensorNetworksNext: apply_operator, apply_operators, insertlink!,
+using ITensorNetworksNext: apply_operator, apply_operators, insert_edge_ind!,
     message_environment, normnetwork, tensornetwork
 using NamedGraphs: named_comb_tree, named_cycle_graph
 using TensorAlgebra: project, project_aux
@@ -64,12 +64,12 @@ function free_fermion_correlators(g, occupied, bonds)
 end
 
 # Create a fermion on each site in `occupied`, then apply `exp(-τ h)` on the bonds `(v1, v2, τ)`
-# by belief-propagation simple update. Returns the network and its site indices.
+# by belief-propagation simple update. Returns the network and its external indices.
 function bp_evolve(sector, g, occupied, bonds)
     sites = Dict(v => Index([sector(0) => 1, sector(1) => 1]) for v in vertices(g))
     ψ = tensornetwork(v -> ones(sites[v]), vertices(g))
     for e in edges(g)
-        insertlink!(ψ, e)
+        insert_edge_ind!(ψ, e)
     end
     env = message_environment(one, normnetwork(ψ))
     for v in occupied

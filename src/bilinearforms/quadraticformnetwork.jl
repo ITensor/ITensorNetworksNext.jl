@@ -49,16 +49,18 @@ function check_operator(ket, operator)
     end
     inputs = Indices{nametype(ket)}(eachinputname(operator))
     for input in inputs
-        if !has_dimname(ket, input)
+        if !hasname(ket, input)
             error("operator input name $input is not an index name of the ket layer.")
         end
         # An operator input sits on exactly one vertex, so `==` needs no set comparison.
-        if dimnamevertices(ket, input) != dimnamevertices(state(operator), input)
-            error("operator input name $input must be a ket site index on the same vertex.")
+        if namevertices(ket, input) != namevertices(state(operator), input)
+            error(
+                "operator input name $input must be a ket external index on the same vertex."
+            )
         end
     end
     for vertex in vertices(operator), name in names(state(operator), vertex)
-        if has_dimname(ket, name) && name ∉ inputs
+        if hasname(ket, name) && name ∉ inputs
             error("operator index name $name is not an input but is a ket index name.")
         end
     end
@@ -108,12 +110,12 @@ end
     quadraticformnetwork([f::Base.Callable], op::ITensorNetworkOperator, tn::ITensorNetwork, [dangling])
 
 Build the triple-layer network `⟨tn|op|tn⟩`, represented lazily as a `QuadraticFormNetwork`
-object. Each ket index name in `union(eachlinkname(tn), eachinputname(op), dangling)` gets the bra
+object. Each ket index name in `union(eachinternalname(tn), eachinputname(op), dangling)` gets the bra
 name `f(name)`, where `f` defaults to `derive_braname`, which primes the name, and `dangling`
 is empty by default. An error is thrown if `op` does not fit `tn`, two bra names coincide or a
 bra name is already an index name of `tn` or `op`.
 To pass the ket→bra name map `braname` directly, use the constructor
-`QuadraticFormNetwork(op, tn, braname)`, which also checks that `braname` includes every link
+`QuadraticFormNetwork(op, tn, braname)`, which also checks that `braname` includes every internal
 name of `tn` and every input name of `op`.
 """
 function quadraticformnetwork(
@@ -122,9 +124,12 @@ function quadraticformnetwork(
     )
     check_operator(tn, op)
     names =
-        union!(union!(Indices{nametype(tn)}(eachlinkname(tn)), eachinputname(op)), dangling)
+        union!(
+        union!(Indices{nametype(tn)}(eachinternalname(tn)), eachinputname(op)),
+        dangling
+    )
     braname = narrow_map(f, names)
-    # Every link and input name is a key by construction, so only the bra names need checking.
+    # Every internal and input name is a key by construction, so only the bra names need checking.
     check_branames(tn, braname, state(op))
     return _QuadraticFormNetwork(op, tn, braname)
 end

@@ -5,9 +5,9 @@ using ITensorBase: ITensor, Index, IndexName, conj, inds, name, names, nametype,
     outputnames, prime, rename, setname, state, uniquename
 using ITensorNetworksNext: BraView, Greedy, ITensorNetwork, QuadraticFormNetwork,
     beliefpropagation, bethe_free_entropy, braname, branetwork, bratensor, conj_bratensor,
-    dimnamevertices, eachinputname, eachlinkname, factor_tensors, has_dimname, ketnetwork,
-    kettensor, linkinds, normnetwork, operatornetwork, operatortensor, prod_tensors,
-    quadraticformnetwork, sitenames, tensornetwork
+    eachinputname, eachinternalname, externalnames, factor_tensors, hasname, internalinds,
+    ketnetwork, kettensor, namevertices, normnetwork, operatornetwork, operatortensor,
+    prod_tensors, quadraticformnetwork, tensornetwork
 using LinearAlgebra: I, norm
 using NamedGraphs:
     NamedEdge, all_edges, incident_edges, named_comb_tree, named_grid, named_path_graph
@@ -27,7 +27,7 @@ function random_state(::Type{T}, g; d = 2, χ = 2) where {T}
 end
 
 # Build a bondless operator layer on the vertices of `g`, with `f(v)` supplying the matrix
-# acting on the site index `s[v]`.
+# acting on the external index `s[v]`.
 function product_operator(f, g, s; d = 2)
     out = Dict(v => Index(d) for v in vertices(g))
     tn = tensornetwork(vertices(g)) do v
@@ -105,7 +105,7 @@ end
         @test_throws ErrorException quadraticformnetwork(op, tn)
     end
 
-    @testset "operator input equal to a ket link name" begin
+    @testset "operator input equal to a ket internal name" begin
         g = named_path_graph(2)
         tn, l, s = random_state(Float64, g)
         e = only(edges(g))
@@ -115,7 +115,7 @@ end
         @test_throws ErrorException quadraticformnetwork(op, tn)
     end
 
-    @testset "operator link name equal to a ket link name" begin
+    @testset "operator internal name equal to a ket internal name" begin
         g = named_path_graph(2)
         tn, l, s = random_state(Float64, g)
         e = only(edges(g))
@@ -149,7 +149,7 @@ end
         # `kettensor` returns the underlying tensor untouched.
         @test kettensor(qf, 2) === tn[2]
 
-        # Unlike the norm network, the site indices *are* renamed in the bra layer: the
+        # Unlike the norm network, the external indices *are* renamed in the bra layer: the
         # operator sits between the two layers, so they no longer contract directly.
         sname = name(s[2])
         @test braname(qf, sname) != sname
@@ -157,7 +157,7 @@ end
         @test !(sname in name.(inds(conj_bratensor(qf, 2))))
         @test braname(qf, sname) in name.(inds(conj_bratensor(qf, 2)))
 
-        # Link indices are shared by two tensors, so they are renamed in the bra layer to
+        # Internal indices are shared by two tensors, so they are renamed in the bra layer to
         # keep the two layers' bonds distinct.
         lname = name(l[NamedEdge(1 => 2)])
         @test braname(qf, lname) != lname
@@ -190,7 +190,7 @@ end
         op = identity_operator(g, s)
 
         # A user-supplied map dictates the bra-layer name for each renamed index.
-        ketnames = Indices{nametype(tn)}(union(eachlinkname(tn), eachinputname(op)))
+        ketnames = Indices{nametype(tn)}(union(eachinternalname(tn), eachinputname(op)))
         custom = map(uniquename, ketnames)
         qf = QuadraticFormNetwork(op, tn, custom)
 
@@ -227,7 +227,7 @@ end
         op = identity_operator(g, s)
         full = map(
             uniquename,
-            Indices{nametype(tn)}(union(eachlinkname(tn), eachinputname(op)))
+            Indices{nametype(tn)}(union(eachinternalname(tn), eachinputname(op)))
         )
         l23 = name(l[NamedEdge(2 => 3)])
         s2 = name(s[2])
@@ -281,17 +281,17 @@ end
         lname = name(l[NamedEdge(1 => 2)])
         bname = braname(qf, lname)
 
-        # Unlike a norm network's bra layer, the site names are renamed too.
+        # Unlike a norm network's bra layer, the external names are renamed too.
         @test inds(bv, 2) == inds(bv[2])
         @test names(bv, 2) == names(bv[2])
-        @test issetequal(dimnamevertices(bv, bname), [1, 2])
-        @test issetequal(dimnamevertices(bv, braname(qf, name(s[2]))), [2])
-        @test isempty(dimnamevertices(bv, lname))
-        @test isempty(dimnamevertices(bv, name(s[2])))
-        @test has_dimname(bv, bname)
-        @test !has_dimname(bv, lname)
-        @test issetequal(eachlinkname(bv), [braname(qf, name(l[e])) for e in edges(g)])
-        @test sitenames(bv, 2) == [braname(qf, name(s[2]))]
+        @test issetequal(namevertices(bv, bname), [1, 2])
+        @test issetequal(namevertices(bv, braname(qf, name(s[2]))), [2])
+        @test isempty(namevertices(bv, lname))
+        @test isempty(namevertices(bv, name(s[2])))
+        @test hasname(bv, bname)
+        @test !hasname(bv, lname)
+        @test issetequal(eachinternalname(bv), [braname(qf, name(l[e])) for e in edges(g)])
+        @test externalnames(bv, 2) == [braname(qf, name(s[2]))]
     end
 
     @testset "contraction / physics" begin
@@ -346,8 +346,8 @@ end
             # Each message carries the ket, operator and bra link legs of its edge.
             function message_inds(e)
                 return (
-                    linkinds(ketnetwork(qf), e)..., linkinds(state(op), e)...,
-                    linkinds(branetwork(qf), e)...,
+                    internalinds(ketnetwork(qf), e)..., internalinds(state(op), e)...,
+                    internalinds(branetwork(qf), e)...,
                 )
             end
             messages = Dict(e => ones(T, message_inds(e)) for e in all_edges(g))

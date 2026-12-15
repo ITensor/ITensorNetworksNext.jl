@@ -194,9 +194,9 @@ function similar_message_environment(nn::NormNetwork)
             bra = branetwork(nn)
             ket = ketnetwork(nn)
 
-            branames, ketnames = braketlinknames(nn, edge)
+            branames, ketnames = braket_internalnames(nn, edge)
 
-            braaxis = unnamed.(linkaxes(bra, edge))
+            braaxis = unnamed.(internalaxes(bra, edge))
 
             # Bra leg = operator output, ket leg = input, the bipartition in which the message
             # is positive semidefinite.

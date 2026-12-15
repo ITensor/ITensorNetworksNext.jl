@@ -47,14 +47,14 @@ function check_input(::Type{<:ITensorNetworkOperator}, parent, pairing)
         throw(ArgumentError("no operator name can be both an output and an input."))
     end
     for (output, input) in pairs(pairing)
-        outputvertices = dimnamevertices(parent, output)
-        inputvertices = dimnamevertices(parent, input)
+        outputvertices = namevertices(parent, output)
+        inputvertices = namevertices(parent, input)
         for (opname, opvertices) in ((output, outputvertices), (input, inputvertices))
             nvertices = length(opvertices)
             if nvertices != 1
                 throw(
                     ArgumentError(
-                        "operator dim name $opname is associated with $nvertices vertices " *
+                        "operator index name $opname is associated with $nvertices vertices " *
                             "in the tensor network; an operator leg must be a dangling index."
                     )
                 )
