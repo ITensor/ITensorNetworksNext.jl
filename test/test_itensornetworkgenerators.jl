@@ -3,7 +3,7 @@ using Graphs: edges, ne, nv, vertices
 using ITensorBase: Index, inds
 using ITensorNetworksNext.ITensorNetworkGenerators: delta, delta_network, ising_network
 using ITensorNetworksNext: Greedy, prod_tensors
-using NamedGraphs: arranged_edges, incident_edges, named_grid
+using NamedGraphs: incident_edges, named_grid
 using Test: @test, @testset
 
 !@isdefined(TestUtils) && include("utils.jl")
@@ -18,7 +18,7 @@ using Test: @test, @testset
         @test nv(tn) == 9
         @test ne(tn) == ne(g)
         @test issetequal(vertices(tn), vertices(g))
-        @test issetequal(arranged_edges(tn), arranged_edges(g))
+        @test edges(tn) == edges(g)
         for v in vertices(tn)
             is = l.(incident_edges(g, v))
             @test tn[v] == delta(Float64, Tuple(is))
@@ -40,7 +40,7 @@ using Test: @test, @testset
             @test nv(tn) == 4
             @test ne(tn) == ne(g)
             @test issetequal(vertices(tn), vertices(g))
-            @test issetequal(arranged_edges(tn), arranged_edges(g))
+            @test edges(tn) == edges(g)
             for v in vertices(tn)
                 is = l.(incident_edges(g, v))
                 @test issetequal(is, inds(tn[v]))
@@ -61,7 +61,7 @@ using Test: @test, @testset
             @test nv(tn) == 16
             @test ne(tn) == ne(g)
             @test issetequal(vertices(tn), vertices(g))
-            @test issetequal(arranged_edges(tn), arranged_edges(g))
+            @test edges(tn) == edges(g)
             for v in vertices(tn)
                 is = l.(incident_edges(g, v))
                 @test issetequal(is, inds(tn[v]))

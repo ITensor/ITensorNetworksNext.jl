@@ -2,7 +2,7 @@ using Dictionaries: Indices
 using Graphs: dst, edges, has_edge, ne, nv, src, vertices
 using ITensorBase: Index
 using ITensorNetworksNext: ITensorNetwork, linkinds, siteinds, tensornetwork
-using NamedGraphs: arranged_edges, incident_edges, named_grid
+using NamedGraphs: incident_edges, named_grid
 using Test: @test, @testset
 
 @testset "ITensorNetworksNext" begin
@@ -32,7 +32,7 @@ using Test: @test, @testset
         @test nv(tn) == 9
         @test ne(tn) == ne(g)
         @test issetequal(vertices(tn), vertices(g))
-        @test issetequal(arranged_edges(tn), arranged_edges(g))
+        @test edges(tn) == edges(g)
         for v in vertices(tn)
             @test isempty(siteinds(tn, v))
         end
