@@ -1,15 +1,15 @@
 using .AlgorithmsInterfaceExtensions: AlgorithmsInterfaceExtensions as AIE
 using AlgorithmsInterface: AlgorithmsInterface as AI
 using Base: @kwdef
-using Graphs: dst, src, vertices
+using Graphs: Graphs, dst, src, vertices
 using ITensorBase: AbstractITensor, AbstractNamedTensor, ITensor, Index, NamedTensor,
-    NamedTensorOperator, apply, inputinds, inputnames, name, names, operator, outputinds,
-    rename, sim, state, uniquename, unnamed
+    NamedTensorOperator, apply, inputinds, inputnames, mulopadd!, name, names, nametype,
+    operator, outputinds, outputnames, rename, sim, state, uniquename, unnamed
 using LinearAlgebra: norm, normalize!
-using MatrixAlgebraKit: eigh_full, project_hermitian, qr_compact, svd_trunc
+using MatrixAlgebraKit: eigh_full, project_hermitian, qr_compact, qr_compact!, svd_trunc
 using NamedGraphs: boundary_edges
 using TensorAlgebra.MatrixAlgebra: invsqrth_safe, sqrth_safe
-using TensorAlgebra: isdual, matricize, twist!, unmatricize
+using TensorAlgebra: MatricizeContract, isdual, matricize, twist!, unmatricize
 
 # Asymmetric (Gram) root of a Hermitian positive semidefinite matrix, as the pair
 # `(root, inv_root)`: `root' * root == m`, and `inv_root * root` is the identity on `m`'s
@@ -60,13 +60,26 @@ the operators applied. `kwargs` are forwarded to the per-operator algorithm
 (forwarded to the SVD that splits a two-site gate back into single-site
 tensors) and `normalize`.
 
-See also [`apply_operator`](@ref).
+See also [`apply_operator`](@ref), [`apply_operators!`](@ref).
 """
 function apply_operators(operators, state, env; alg = nothing, kwargs...)
     algorithm = select_algorithm(
         apply_operators, alg, (operators, state, env); kwargs...
     )
     return apply_operators(algorithm, operators, state, env)
+end
+
+"""
+    apply_operators!(operators, state, env; alg=nothing, kwargs...) -> (state, env)
+
+[`apply_operators`](@ref) without copying: the tensors of `state` are overwritten and `env`
+is updated in place, so `state` must not be used afterwards except through the result.
+"""
+function apply_operators!(operators, state, env; alg = nothing, kwargs...)
+    algorithm = select_algorithm(
+        apply_operators, alg, (operators, state, env); kwargs...
+    )
+    return apply_operators!(algorithm, operators, state, env)
 end
 
 # The `apply_operators` iteration algorithm wraps the per-operator algorithm,
@@ -96,7 +109,15 @@ function default_algorithm(
 end
 
 function apply_operators(algorithm, operators, state, env)
-    isempty(operators) && return copy(state), copy(env)
+    dest = copy(state)
+    for v in Graphs.vertices(dest)
+        dest[v] = copy(dest[v])
+    end
+    return apply_operators!(algorithm, operators, dest, copy(env))
+end
+
+function apply_operators!(algorithm, operators, state, env)
+    isempty(operators) && return state, env
     problem = ApplyOperatorsProblem(; operators, init = state)
     return AI.solve(problem, algorithm; iterate = state, env)
 end
@@ -149,9 +170,9 @@ function AI.step!(
         algorithm.environment_algorithm, algorithm.operator_algorithm,
         problem.operators, state.iteration, state.iterate, state.env
     )
-    state.iterate, state.env = apply_operator(
-        algorithm.operator_algorithm, problem.operators[state.iteration], state.iterate,
-        state.env
+    apply_operator!(
+        algorithm.operator_algorithm, state.iterate, problem.operators[state.iteration],
+        state.iterate, state.env
     )
     return state
 end
@@ -208,23 +229,34 @@ end
 
 function apply_operator(algorithm::ApplyOperatorAlgorithm, operator, state, env)
     dest, env_dest = initialize_output(apply_operator!, algorithm, operator, state, env)
-    apply_operator!(algorithm, dest, operator, state, env_dest)
+    for v in operator_support(state, operator)
+        dest[v] = copy(dest[v])
+    end
+    apply_operator!(algorithm, dest, operator, dest, env_dest)
     return dest, env_dest
 end
 
 # === Default strategy: BPApplyGate ===
 
-@kwdef struct BPApplyGate{Trunc} <: ApplyOperatorAlgorithm
+"""
+    SimpleBPGateUpdate()
+
+The gate stages of [`BPApplyGate`](@ref) that allocate a new tensor at every step.
+"""
+struct SimpleBPGateUpdate end
+
+@kwdef struct BPApplyGate{Trunc, Subalgorithm} <: ApplyOperatorAlgorithm
     trunc::Trunc = nothing
     normalize::Bool = false
+    subalgorithm::Subalgorithm = SimpleBPGateUpdate()
 end
 
 function apply_operator!(
-        algorithm::BPApplyGate, dest, operator, state, env
+        algorithm::BPApplyGate, dest, operator, state, env; bondnames = nothing
     )
     apply_gate_bp!(
-        dest, operator, state, env;
-        algorithm.trunc, algorithm.normalize
+        dest, operator, state, env; algorithm.trunc, algorithm.normalize,
+        algorithm.subalgorithm, bondnames
     )
     return dest
 end
@@ -273,7 +305,7 @@ function apply_gate_bp_nsite!(
     if normalize
         sqrt_messages = [
             sqrth_safe(project_hermitian(env[e])) for
-                e in boundary_edges(state, vertices; dir = :in)
+                e in boundary_edges(env, vertices; dir = :in)
         ]
         ψv /= norm(foldl((ψ, m) -> apply(m, ψ), sqrt_messages; init = ψv))
     end
@@ -284,38 +316,95 @@ end
 function apply_gate_bp_nsite!(
         ::Val{2}, dest::AbstractITensorNetwork, op::AbstractITensor,
         state::AbstractITensorNetwork, env, vertices;
-        trunc, normalize
+        trunc, normalize, subalgorithm, bondnames = nothing
     )
     v1, v2 = vertices
-    edges_in = boundary_edges(state, vertices; dir = :in)
-    roots_v1 =
-        [message_gauge(env[e]) for e in edges_in if dst(e) == v1]
-    roots_v2 =
-        [message_gauge(env[e]) for e in edges_in if dst(e) == v2]
+    Q_v1, R_v1, inverse_roots_v1 = bp_gate_factorize!(subalgorithm, op, state, env, v1, v2)
+    Q_v2, R_v2, inverse_roots_v2 = bp_gate_factorize!(subalgorithm, op, state, env, v2, v1)
+    R_v1, R_v2, message_v1v2, message_v2v1 = bp_gate_split(
+        subalgorithm, op, R_v1, R_v2; trunc, normalize, bondnames
+    )
+    dest[v1] = bp_gate_restore!(subalgorithm, Q_v1, R_v1, inverse_roots_v1)
+    dest[v2] = bp_gate_restore!(subalgorithm, Q_v2, R_v2, inverse_roots_v2)
+    env[v1 => v2] = message_v1v2
+    env[v2 => v1] = message_v2v1
+    return dest
+end
 
-    ψ_v1 = foldl((ψ, (x, _)) -> x * ψ, roots_v1; init = state[v1])
-    ψ_v2 = foldl((ψ, (x, _)) -> x * ψ, roots_v2; init = state[v2])
+"""
+    bp_gate_factorize!(subalgorithm, op, state, env, v, w) -> (Q, R, inverse_roots)
 
-    Q_v1, R_v1 = qr_compact(ψ_v1, setdiff(names(ψ_v1), names(ψ_v2), names(op)))
-    Q_v2, R_v2 = qr_compact(ψ_v2, setdiff(names(ψ_v2), names(ψ_v1), names(op)))
+Gauge `state[v]` by the `message_gauge` roots of the messages in `env` on every edge into
+`v` except `w => v`, and QR-factorize it so that `R` carries the bond to `w` and the names
+`state[v]` shares with `op`. `inverse_roots` undo the gauge, for [`bp_gate_restore!`](@ref).
+The data of `state[v]` may be overwritten.
+
+`w` need not be a vertex of `state`: the bond is identified as the name `state[v]`
+shares with `env[w => v]`.
+"""
+function bp_gate_factorize!(::SimpleBPGateUpdate, op::AbstractITensor, state, env, v, w)
+    roots = [message_gauge(m) for m in incoming_messages(env, v => w)]
+    ψ = foldl((ψ, (x, _)) -> x * ψ, roots; init = state[v])
+    bondname = only(intersect(names(state[v]), names(env[w => v])))
+    Q, R = qr_compact(ψ, setdiff(names(ψ), [bondname], names(op)))
+    return Q, R, last.(roots)
+end
+
+"""
+    bp_gate_split(subalgorithm, op, R_v1, R_v2; trunc, normalize, bondnames = nothing)
+        -> (R_v1, R_v2, message_v1v2, message_v2v1)
+
+Apply the two-site `op` to `R_v1 * R_v2`, truncate with `svd_trunc(...; trunc)`
+(normalizing the singular values if `normalize`), and split the result back into two
+factors by the square root of the singular values. The side with more elements is the
+codomain of the SVD, so the matrix it factorizes is tall. Returns the new factors and the
+`R†R` messages `v1 => v2` and `v2 => v1` on the new bond.
+
+The new factors share one bond name, which is the input name of both messages; the
+messages' output name appears in neither factor. `bondnames = (input, output)` sets
+these two names; by default they are the names `svd_trunc` mints.
+"""
+function bp_gate_split(
+        subalgorithm, op::AbstractITensor, R_v1::AbstractITensor, R_v2::AbstractITensor;
+        trunc, normalize, bondnames = nothing
+    )
     op_R_v1v2 = apply(op, R_v1 * R_v2)
-    U_v1, S, U_v2 = svd_trunc(op_R_v1v2, setdiff(names(R_v1), names(R_v2)); trunc)
+    v1_rows = length(R_v1) >= length(R_v2)
+    rows = v1_rows ? setdiff(names(R_v1), names(R_v2)) : setdiff(names(R_v2), names(R_v1))
+    U, S, V = svd_trunc(op_R_v1v2, rows; trunc)
+    if !isnothing(bondnames)
+        name_u, name_v = names(S)
+        name_v1, name_v2 = bondnames
+        U = rename(U, name_u => name_v1)
+        S = rename(S, name_u => name_v1, name_v => name_v2)
+        V = rename(V, name_v => name_v2)
+    end
 
     normalize && normalize!(S)
 
     name_v1, name_v2 = names(S)
     sqrt_S = sqrth_safe(S, (name_v1,), (name_v2,); atol = 0, rtol = 0)
-    R_v1 = rename(U_v1 * sqrt_S, name_v2 => name_v1)
-    R_v2 = sqrt_S * U_v2
+    R_U = rename(U * sqrt_S, name_v2 => name_v1)
+    R_V = sqrt_S * V
+    R_v1, R_v2 = v1_rows ? (R_U, R_V) : (R_V, R_U)
 
-    dest[v1] = foldl((ψ, (_, y)) -> y * ψ, roots_v1; init = Q_v1 * R_v1)
-    dest[v2] = foldl((ψ, (_, y)) -> y * ψ, roots_v2; init = Q_v2 * R_v2)
-
-    env[v1 => v2] = operator(
+    message_v1v2 = operator(
         rename(conj(R_v1), name_v1 => name_v2) * R_v1, (name_v2,), (name_v1,)
     )
-    env[v2 => v1] = operator(
+    message_v2v1 = operator(
         rename(conj(R_v2), name_v1 => name_v2) * R_v2, (name_v2,), (name_v1,)
     )
-    return dest
+    return R_v1, R_v2, message_v1v2, message_v2v1
+end
+
+"""
+    bp_gate_restore!(subalgorithm, Q, R, inverse_roots)
+
+The vertex tensor `Q * R` with the gauge of [`bp_gate_factorize!`](@ref) undone by
+contracting `inverse_roots`. The data of `Q` may be overwritten.
+"""
+function bp_gate_restore!(
+        ::SimpleBPGateUpdate, Q::AbstractITensor, R::AbstractITensor, inverse_roots
+    )
+    return foldl((ψ, y) -> y * ψ, inverse_roots; init = Q * R)
 end
