@@ -8,9 +8,9 @@ using ITensorBase: ITensor, Index, apply, inds, name, noprime, outputnames, prim
 using ITensorNetworksNext: ITensorNetworksNext, ContractionTreeAlgorithm, Greedy,
     ITensorNetwork, MessageCache, SimpleMessageUpdate, StopWhenConverged, beliefpropagation,
     bethe_free_energy, bethe_free_entropy, bratensor, contraction_tree, edge_scalar,
-    edge_scalars, factor_tensors, incoming_messages, insertind!, internalaxes, internalinds,
-    kettensor, message_environment, messagecache, normnetwork, prod_tensors, region_scalar,
-    subgraph, tensornetwork, updated_message, vertex_scalar, vertex_scalars
+    edge_scalars, factor_tensors, incoming_messages, insert_edge_ind!, internalaxes,
+    internalinds, kettensor, message_environment, messagecache, normnetwork, prod_tensors,
+    region_scalar, subgraph, tensornetwork, updated_message, vertex_scalar, vertex_scalars
 using LinearAlgebra: LinearAlgebra, norm, tr
 using NamedGraphs: NamedEdge, all_edges, incident_edges, named_comb_tree, named_grid,
     named_path_graph, vertextype
@@ -310,7 +310,7 @@ end
                 return randn(rng, T, (site_axes[v],))
             end
             for edge in edges(g)
-                insertind!(network, edge)
+                insert_edge_ind!(network, edge)
             end
             nn = normnetwork(network)
 
@@ -362,7 +362,7 @@ end
                 return randn(rng, (Index(site_range),))
             end
             for edge in edges(g)
-                insertind!(network, edge)
+                insert_edge_ind!(network, edge)
             end
             nn = normnetwork(network)
             v = (2, 2)
