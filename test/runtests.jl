@@ -2,14 +2,9 @@ using ITensorNetworksNext: ITensorNetworksNext
 using ParallelTestRunner: find_tests, parse_args, runtests
 
 # `--devices=cpu,cuda` selects the array types the tests run on (see `setup.jl`). Workers start
-# with empty `ARGS`, so it reaches them through the environment.
+# with empty `ARGS`, so it reaches each test file as `test_devices`.
 args = parse_args(ARGS; custom = ["devices"])
-devices = args.custom["devices"]
-env = if isnothing(devices)
-    Pair{String, String}[]
-else
-    ["ITENSORNETWORKSNEXT_TEST_DEVICES" => something(devices)]
-end
+test_devices = String.(split(something(args.custom["devices"], "cpu"), ','))
 
 testsuite = filter(find_tests(@__DIR__)) do (name, _)
     return startswith(name, "test_") && !contains(name, "setup")
@@ -21,4 +16,9 @@ for file in readdir(examplesdir)
         :(include($(joinpath(examplesdir, file))))
 end
 
-runtests(ITensorNetworksNext, args; testsuite, env)
+runtests(
+    ITensorNetworksNext,
+    args;
+    testsuite,
+    init_code = :(const test_devices = $test_devices)
+)

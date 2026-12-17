@@ -1,10 +1,9 @@
 using Adapt: adapt
 
-# Array types the device tests loop over, from the comma-separated device names in
-# `ITENSORNETWORKSNEXT_TEST_DEVICES`, which `runtests.jl` sets from `--devices`. "cpu" (the
-# default) gives `Array` and `JLArray` and "cuda" gives `CuArray`, so
+# Array types the device tests loop over: `test_devices` if `runtests.jl` defined it from
+# `--devices`, otherwise "cpu". "cpu" gives `Array` and `JLArray` and "cuda" gives `CuArray`, so
 # `test_args = ["--devices=cuda"]` runs those tests on the GPU only.
-const devices = let names = split(get(ENV, "ITENSORNETWORKSNEXT_TEST_DEVICES", "cpu"), ',')
+const devices = let names = @isdefined(test_devices) ? test_devices : ["cpu"]
     unknown = setdiff(names, ["cpu", "cuda"])
     isempty(unknown) ||
         error("unknown test devices $unknown; expected \"cpu\" or \"cuda\"")
