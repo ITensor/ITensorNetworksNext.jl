@@ -26,6 +26,7 @@ jobs:
     uses: "ITensor/ITensorActions/.github/workflows/Tests.yml@v3"
     with:
       localregistry: "https://github.com/ITensor/ITensorRegistry.git"
+      run-all-on-draft: true
     secrets:
       CODECOV_TOKEN: "${{ secrets.CODECOV_TOKEN }}"
   tests-gate:
