@@ -1,0 +1,47 @@
+name: "CleanupCaches"
+# Each CI run saves new caches under a fresh key and nothing deletes the old ones, so the repo's
+# cache budget fills up and evicts the caches of `main` that pull requests restore from. Keep only
+# the newest cache of each job per branch, and drop the caches of closed pull requests.
+on:
+  workflow_run:
+    workflows:
+      - "Tests"
+      - "Documentation"
+      - "CheckCompatBounds"
+      - "FormatCheck"
+    types:
+      - "completed"
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch: ~
+concurrency:
+  group: "${{ github.workflow }}"
+  cancel-in-progress: false
+permissions:
+  actions: "write"
+  pull-requests: "read"
+jobs:
+  cleanup-caches:
+    name: "CleanupCaches"
+    runs-on: "ubuntu-latest"
+    steps:
+      - name: "Delete stale caches"
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          REPO: "${{ github.repository }}"
+        run: |
+          open_prs=$(gh pr list -R "$REPO" --state open --limit 500 --json number -q '[.[].number]')
+          gh cache list -R "$REPO" --limit 1000 --json id,key,ref,createdAt |
+            jq -r --argjson open "$open_prs" '
+              map(. + {job: (.key | sub(";run_id=.*$"; ""))}) as $all
+              | ($all | group_by([.ref, .job]) | map(sort_by(.createdAt) | reverse | .[1:]) | flatten)
+                + ($all | map(select(
+                    (.ref | (capture("^refs/pull/(?<n>[0-9]+)/") | .n | tonumber)? // null) as $n
+                    | ($n != null) and (($open | index($n)) == null))))
+              | unique_by(.id)
+              | .[]
+              | "\(.id) \(.ref) \(.key)"' |
+            while read -r id ref key; do
+              echo "Deleting $ref $key"
+              gh cache delete -R "$REPO" "$id" || true
+            done
