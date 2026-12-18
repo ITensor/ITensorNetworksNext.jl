@@ -6,11 +6,11 @@ using Graphs: AbstractGraph, add_vertex!, dst, edges, has_edge, has_vertex, ne, 
     rem_edge!, src, vertices
 using ITensorBase: ITensor, Index, apply, inds, name, noprime, outputnames, prime, state
 using ITensorNetworksNext: ITensorNetworksNext, ContractionTreeAlgorithm, Greedy,
-    ITensorNetwork, MessageCache, NormNetwork, SimpleMessageUpdate, StopWhenConverged,
-    beliefpropagation, bethe_free_energy, bethe_free_entropy, bratensor, contraction_tree,
-    edge_scalar, edge_scalars, factor_tensors, incoming_messages, insertlink!, kettensor,
-    linkaxes, linkinds, message_environment, messagecache, prod_tensors, region_scalar,
-    subgraph, tensornetwork, updated_message, vertex_scalar, vertex_scalars
+    ITensorNetwork, MessageCache, SimpleMessageUpdate, StopWhenConverged, beliefpropagation,
+    bethe_free_energy, bethe_free_entropy, bratensor, contraction_tree, edge_scalar,
+    edge_scalars, factor_tensors, incoming_messages, insert_edge_ind!, internalaxes,
+    internalinds, kettensor, message_environment, messagecache, normnetwork, prod_tensors,
+    region_scalar, subgraph, tensornetwork, updated_message, vertex_scalar, vertex_scalars
 using LinearAlgebra: LinearAlgebra, norm, tr
 using NamedGraphs: NamedEdge, all_edges, incident_edges, named_comb_tree, named_grid,
     named_path_graph, vertextype
@@ -34,8 +34,8 @@ function spin_ice_tensornetwork(g)
                 t_data[i + 1, j + 1, k + 1, l + 1] = 1
             end
         end
-        linkinds = [links[e] for e in es]
-        t = t_data[linkinds...]
+        vertex_inds = [links[e] for e in es]
+        t = t_data[vertex_inds...]
         set!(ts, v, t)
     end
     return ITensorNetwork(ts)
@@ -121,7 +121,7 @@ end
             end
 
             bpc = messagecache(all_edges(g)) do edge
-                return ones(Float64, Tuple(linkinds(tn, edge)))
+                return ones(Float64, Tuple(internalinds(tn, edge)))
             end
 
             # Vertex/edge/region scalars.
@@ -155,7 +155,7 @@ end
             end
 
             bpc = messagecache(all_edges(g)) do edge
-                return randn(rng, Tuple(linkinds(tn, edge)))
+                return randn(rng, Tuple(internalinds(tn, edge)))
             end
 
             @test edge_scalar(tn, bpc, 1 => 2) == (bpc[1 => 2] * bpc[2 => 1])[]
@@ -173,7 +173,7 @@ end
             l = Index(2)
             tn = tensornetwork(v -> randn(l), vertices(g))
 
-            bpc = messagecache(edge -> ones(Tuple(linkinds(tn, edge))), all_edges(g))
+            bpc = messagecache(edge -> ones(Tuple(internalinds(tn, edge))), all_edges(g))
             @test bethe_free_energy(tn, bpc) == -bethe_free_entropy(tn, bpc)
 
             bpc = messagecache(all_edges(g)) do edge
@@ -193,7 +193,7 @@ end
                 is = map(e -> l[e], incident_edges(g, v))
                 return randn(Tuple(is))
             end
-            bpc = messagecache(edge -> ones(Tuple(linkinds(tn, edge))), all_edges(g))
+            bpc = messagecache(edge -> ones(Tuple(internalinds(tn, edge))), all_edges(g))
 
             sub_vs = [(1,), (2,)]
             subbpc = subgraph(bpc, sub_vs)
@@ -211,7 +211,7 @@ end
                 return randn(Tuple(is))
             end
 
-            bpc1 = messagecache(edge -> ones(Tuple(linkinds(tn, edge))), all_edges(g))
+            bpc1 = messagecache(edge -> ones(Tuple(internalinds(tn, edge))), all_edges(g))
 
             bpc2 = copy(bpc1)
 
@@ -226,7 +226,7 @@ end
 
             #Chain of tensors
             dims = (2, 1)
-            g = DataGraph(named_grid(dims)) # graph to hold the links.
+            g = DataGraph(named_grid(dims)) # graph to hold the internal indices.
             for edge in edges(g)
                 g[edge] = Index(2)
             end
@@ -237,7 +237,7 @@ end
             end
 
             messages = Dict(
-                edge => ones(T, Tuple(linkinds(tn, edge))) for edge in all_edges(g)
+                edge => ones(T, Tuple(internalinds(tn, edge))) for edge in all_edges(g)
             )
 
             cache = beliefpropagation(
@@ -249,7 +249,7 @@ end
 
             #Tree of tensors
             dims = (4, 3)
-            g = DataGraph(named_comb_tree(dims)) # graph to hold the links.
+            g = DataGraph(named_comb_tree(dims)) # graph to hold the internal indices.
             for edge in edges(g)
                 g[edge] = Index(3)
             end
@@ -259,7 +259,7 @@ end
             end
 
             messages = Dict(
-                edge => ones(T, Tuple(linkinds(tn, edge))) for edge in all_edges(g)
+                edge => ones(T, Tuple(internalinds(tn, edge))) for edge in all_edges(g)
             )
 
             cache = beliefpropagation(
@@ -277,7 +277,7 @@ end
                     tn = spin_ice_tensornetwork(g)
 
                     messages = Dict(
-                        edge => rand(rng, T, Tuple(linkinds(tn, edge)))
+                        edge => rand(rng, T, Tuple(internalinds(tn, edge)))
                             for edge in all_edges(g)
                     )
 
@@ -310,9 +310,9 @@ end
                 return randn(rng, T, (site_axes[v],))
             end
             for edge in edges(g)
-                insertlink!(network, edge)
+                insert_edge_ind!(network, edge)
             end
-            nn = NormNetwork(network)
+            nn = normnetwork(network)
 
             cache = beliefpropagation(
                 nn, message_environment(one, nn);
@@ -337,8 +337,8 @@ end
                     eps(real(T))^(1 / 3)
             end
 
-            @test isdual(only(linkaxes(network, 1 => 2))) !=
-                isdual(only(linkaxes(network, 4 => 3)))
+            @test isdual(only(internalaxes(network, 1 => 2))) !=
+                isdual(only(internalaxes(network, 4 => 3)))
             ones = message_environment(one, nn)
             for (edge, rest) in ((1 => 2, 2:4), (4 => 3, 1:3))
                 layers =
@@ -362,9 +362,9 @@ end
                 return randn(rng, (Index(site_range),))
             end
             for edge in edges(g)
-                insertlink!(network, edge)
+                insert_edge_ind!(network, edge)
             end
-            nn = NormNetwork(network)
+            nn = normnetwork(network)
             v = (2, 2)
 
             # A doubled vertex splits into its two layers.

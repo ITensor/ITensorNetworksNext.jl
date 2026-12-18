@@ -1,6 +1,6 @@
 using ..ITensorNetworksNext
 using Graphs: degree, dst, edges, src
-using ITensorBase: NamedTensor, name, uniquename
+using ITensorBase: NamedTensor, inds, name, uniquename
 using LinearAlgebra: Diagonal, eigen
 using NamedGraphs: vertextype
 
@@ -19,8 +19,8 @@ end
     ising_network(f, β::Number, g::AbstractGraph)
 
 Construct a ITensorNetwork on the graph `g` with inverse temperature `β` that has Ising
-partition function tensors on each vertex. Link dimensions are defined using the function
-`f(e)` that should take an edge `e` as an input and should output the link index on that
+partition function tensors on each vertex. Internal dimensions are defined using the function
+`f(e)` that should take an edge `e` as an input and should output the internal index on that
 edge.
 """
 function ising_network(
@@ -33,7 +33,7 @@ function ising_network(
     fp(e) = get(() -> l̃[reverse(e)], l̃, e)
     tn = delta_network(fp, elt, g)
     for v in sz_vertices
-        tn[v] = diagonaltensor(elt[1, -1], axes(tn[v]))
+        tn[v] = diagonaltensor(elt[1, -1], axes(tn, v))
     end
 
     for e in edges(g)

@@ -2,9 +2,10 @@ using DataGraphs:
     DataGraph, assigned_edge_data, assigned_vertex_data, underlying_graph, vertex_data
 using Graphs: add_edge!, add_vertex!, dst, edges, edgetype, has_edge, has_vertex,
     is_directed, ne, nv, rem_edge!, rem_vertex!, src, vertices
-using ITensorBase: Index, inds, operator
-using ITensorNetworksNext: ITensorNetwork, has_ind, linkaxes, linkinds, linknames,
-    operator_support, siteaxes, siteinds, sitenames, tensornetwork
+using ITensorBase: Index, inds, name, operator
+using ITensorNetworksNext: ITensorNetwork, eachinternalname, externalaxes, externalinds,
+    externalnames, hasind, internalaxes, internalinds, internalnames, names_support,
+    operator_support, tensornetwork
 using NamedGraphs: convert_vertextype, incident_edges, named_grid, named_path_graph,
     similar_graph, subgraph, vertextype
 using Test: @test, @test_throws, @testset
@@ -32,14 +33,14 @@ using Test: @test, @test_throws, @testset
         s_default = sprint(show, tn)
         @test occursin("vertices", s_default)
 
-        # No link indices so should have no edges
+        # No internal indices so should have no edges
         @test ne(tn) == 0
 
         j = Index(2)
         tn[1, 1] = randn(j)
         tn[2, 1] = randn(j)
 
-        # No link indices so should have no edges
+        # No internal indices so should have no edges
         @test ne(tn) == 1
         @test has_edge(tn, (1, 1) => (2, 1))
 
@@ -83,16 +84,16 @@ using Test: @test, @test_throws, @testset
             return randn(Tuple(indices))
         end
 
-        @test has_ind(tn, i)
-        @test has_ind(tn, j)
-        @test has_ind(tn, k)
+        @test hasind(tn, i)
+        @test hasind(tn, j)
+        @test hasind(tn, k)
 
         ip = Index(2)
 
         tn[1] = tn[1] * randn((i, ip))
-        @test has_ind(tn, ip)
-        @test has_ind(tn, j)
-        @test has_ind(tn, k)
+        @test hasind(tn, ip)
+        @test hasind(tn, j)
+        @test hasind(tn, k)
 
         @test issetequal(inds(tn[1]), (ip,))
         @test issetequal(inds(tn[2]), (i, j))
@@ -111,21 +112,22 @@ using Test: @test, @test_throws, @testset
         end
 
         E = edgetype(tn)
-        @test linkinds(tn, 1 => 2) == [l[E(1 => 2)]]
-        @test linkinds(tn, E(1 => 2)) == [l[E(1 => 2)]]
+        @test internalinds(tn, 1 => 2) == [l[E(1 => 2)]]
+        @test internalinds(tn, E(1 => 2)) == [l[E(1 => 2)]]
 
-        @test linkaxes(tn, 1 => 2) == [l[E(1 => 2)]]
-        @test linkaxes(tn, E(1 => 2)) == [l[E(1 => 2)]]
+        @test internalaxes(tn, 1 => 2) == (l[E(1 => 2)],)
+        @test internalaxes(tn, E(1 => 2)) == (l[E(1 => 2)],)
 
-        @test linknames(tn, 1 => 2) == [l[E(1 => 2)].name]
-        @test linknames(tn, E(1 => 2)) == [l[E(1 => 2)].name]
+        @test internalnames(tn, 1 => 2) == [name(l[E(1 => 2)])]
+        @test internalnames(tn, E(1 => 2)) == [name(l[E(1 => 2)])]
+        @test issetequal(eachinternalname(tn), [name(l[e]) for e in edges(g)])
 
-        @test siteinds(tn, 1) == [s[1]]
-        @test siteaxes(tn, 2) == [s[2]]
-        @test sitenames(tn, 3) == [s[3].name]
+        @test externalinds(tn, 1) == [s[1]]
+        @test externalaxes(tn, 2) == (s[2],)
+        @test externalnames(tn, 3) == [name(s[3])]
     end
 
-    @testset "`operator_support`" begin
+    @testset "`names_support` and `operator_support`" begin
         g = named_path_graph(3)
         l = Dict(e => Index(2) for e in edges(g))
         l = merge(l, Dict(reverse(e) => l[e] for e in edges(g)))
@@ -135,20 +137,24 @@ using Test: @test, @test_throws, @testset
             return randn((s[v], is...))
         end
 
-        o1 = operator(randn(2, 2), (Index(2),), (s[2],))
-        @test issetequal(operator_support(tn, o1), Set([2]))
+        @test issetequal(names_support(tn, [name(s[2])]), Set([2]))
+        @test issetequal(names_support(tn, [name(s[1]), name(s[2])]), Set([1, 2]))
+        @test isempty(names_support(tn, []))
+
+        # A name that no tensor in the network carries contributes no vertex.
+        @test isempty(names_support(tn, [name(Index(2))]))
+        @test issetequal(names_support(tn, [name(s[3]), name(Index(2))]), Set([3]))
+
+        # A internal index is carried by both endpoints of its edge.
+        @test_throws ArgumentError names_support(tn, [name(l[first(edges(g))])])
 
         o12 = operator(randn(2, 2, 2, 2), (Index(2), Index(2)), (s[1], s[2]))
         @test issetequal(operator_support(tn, o12), Set([1, 2]))
 
-        # An input name that no tensor in the network carries contributes no vertex.
-        o_absent = operator(randn(2, 2), (Index(2),), (Index(2),))
-        @test isempty(operator_support(tn, o_absent))
+        # Only the input names determine the support of an operator.
+        o21 = operator(randn(2, 2), (s[1],), (s[2],))
+        @test issetequal(operator_support(tn, o21), Set([2]))
 
-        o_partial = operator(randn(2, 2, 2, 2), (Index(2), Index(2)), (s[3], Index(2)))
-        @test issetequal(operator_support(tn, o_partial), Set([3]))
-
-        # A link index is carried by both endpoints of its edge.
         o_link = operator(randn(2, 2), (Index(2),), (l[first(edges(g))],))
         @test_throws ArgumentError operator_support(tn, o_link)
     end
