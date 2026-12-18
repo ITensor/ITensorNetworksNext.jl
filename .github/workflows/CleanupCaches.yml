@@ -1,0 +1,20 @@
+name: "CleanupCaches"
+on:
+  workflow_run:
+    workflows:
+      - "Tests"
+      - "Documentation"
+      - "CheckCompatBounds"
+      - "FormatCheck"
+    types:
+      - "completed"
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch: ~
+permissions:
+  actions: "write"
+  pull-requests: "read"
+jobs:
+  cleanup-caches:
+    name: "CleanupCaches"
+    uses: "ITensor/ITensorActions/.github/workflows/CleanupCaches.yml@v3"
