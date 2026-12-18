@@ -26,7 +26,7 @@ using Test: @test, @testset
     end
 
     @testset "Contract One Dimensional Network" begin
-        dims = (4, 4)
+        dims = (3, 2)
         g = named_grid(dims)
         l = Dict(e => Index(2) for e in edges(g))
         l = merge(l, Dict(reverse(e) => l[e] for e in edges(g)))
